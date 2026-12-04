@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  sidebarNarrow, place, rowHeight, where, base, glyph, tone, avatarFill, avatarInitial, assignColors, nestWorktrees,
+  sidebarNarrow, place, rowHeight, where, base, glyph, tone, avatarFill, avatarInitial, dotFill, marksAreLetters, DEFAULT_COLOR, assignColors, nestWorktrees,
   planMoves, remoteNames, rebuilt, repoName, parseCounts, both, pool, gitInfo, gitTailParts, MARK, PALETTE,
 } from "../mods/hee-space-list/logic.js";
 
@@ -182,4 +182,22 @@ test("pool: 동시 실행은 limit개 이하, 모든 항목을 한 번씩 처리
   assert.equal(peak, 3);
   assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5, 6, 7]);
   await pool([], 3, async () => assert.fail());
+});
+
+test("dotFill: #rrggbb는 그대로, 이름은 테마 색, 없으면 기본 색", () => {
+  const t = { ansi6: "#060606", ansi9: "#999999" };
+  assert.equal(dotFill("#AbCdEf", t), "#AbCdEf");
+  assert.equal(dotFill("ansi9", t), "#999999");
+  assert.equal(dotFill("ansi6", t), "#060606");
+  assert.equal(dotFill("nope", t), t[DEFAULT_COLOR]);
+  assert.equal(dotFill(undefined, t), t[DEFAULT_COLOR]);
+  assert.equal(dotFill("#abc", t), t[DEFAULT_COLOR]); // 6자리 hex만 색으로 인정
+  assert.notEqual(dotFill("ansi6", { ansi6: "#000000" }), MARK.ansi6); // 글자 아바타의 강한 색이 아니다
+});
+
+test("marksAreLetters: color일 때만 false", () => {
+  assert.equal(marksAreLetters({ space_marks: "color" }), false);
+  assert.equal(marksAreLetters({ space_marks: "letter" }), true);
+  assert.equal(marksAreLetters({}), true);
+  assert.equal(marksAreLetters(undefined), true);
 });

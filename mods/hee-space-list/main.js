@@ -6,8 +6,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { sidebarNarrow, rowHeight, where, glyph, tone, avatarFill, avatarInitial, assignColors, nestWorktrees, planMoves, remoteNames, rebuilt as isRebuilt, gitInfo, gitTailParts, both, pool } from "./logic.js";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { sidebarNarrow, rowHeight, where, glyph, tone, avatarFill, avatarInitial, dotFill, marksAreLetters, EMOJI, DEFAULT_COLOR, assignColors, nestWorktrees, planMoves, remoteNames, rebuilt as isRebuilt, gitInfo, gitTailParts, both, pool } from "./logic.js";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, layoutOptions } from "herdr";
 
 // The sidebar's rail goes by its width (see logic.js sidebarNarrow).
 const narrow = () => sidebarNarrow(layout());
@@ -385,8 +385,10 @@ export default class Spaces extends View {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
-    const color = colors[w.id] ?? "ansi6";
-    const fill = avatarFill(color, t);
+    const color = colors[w.id] ?? DEFAULT_COLOR;
+    const letters = marksAreLetters(layoutOptions());
+    const fill = letters ? avatarFill(color, t) : dotFill(color, t);
+    const emoji = !tree && !letters ? EMOJI.exec(w.name)?.[0] : undefined;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -432,14 +434,19 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(avatarInitial(w.name))))
+          .when(!tree && letters, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(avatarInitial(w.name))))
+          .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
+            .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           // 이름은 앞쪽을 줄인다(…app-mirror-1): 같은 저장소의 worktree는 끝부분이 서로를 구분한다.
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_ellipsis_start().text_color(t.foreground).child(w.name))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_ellipsis_start().text_color(t.foreground).child(emoji ? w.name.slice(emoji.length).trimStart() : w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
   }
 
   compact({ w, i }, t) {
+    const letters = marksAreLetters(layoutOptions());
+    const emoji = letters ? undefined : EMOJI.exec(w.name)?.[0];
+    const fill = letters ? undefined : dotFill((shared("space.colors") ?? {})[w.id] ?? DEFAULT_COLOR, t);
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -451,7 +458,9 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
+      .child(letters ? div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1))
+        : emoji ? div().text_size(14).child(emoji)
+        : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 

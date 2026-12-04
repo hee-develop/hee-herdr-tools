@@ -43,6 +43,15 @@ export function avatarFill(color, t) {
   return color.startsWith("#") ? color : (MARK[color] ?? t[color]);
 }
 
+export const DEFAULT_COLOR = "ansi6";
+
+// 색 점의 색(글자 아바타의 avatarFill과 달리 테마 색). "#rrggbb"는 그대로, 이름이면 테마 색, 없으면 기본 색.
+export const dotFill = (color, t) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
+  ? color : t[color ?? DEFAULT_COLOR] ?? t[DEFAULT_COLOR];
+
+// layout 옵션 space_marks: "color"만 점이고, 옵션이 없는 레이아웃은 글자로 둔다.
+export const marksAreLetters = (options) => options?.space_marks !== "color";
+
 // Keep the whole leading emoji in the avatar (skin tones, flags, joined sequences).
 // Newer pictographs may be drawn as emoji without VS16. A trailing selector, modifier
 // or joiner can signal that we matched only part of a glyph.
