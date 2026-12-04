@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   sidebarNarrow, place, rowHeight, where, base, glyph, tone, avatarFill, avatarInitial, dotFill, marksAreLetters, DEFAULT_COLOR, assignColors, nestWorktrees,
   planMoves, remoteNames, rebuilt, repoName, parseCounts, both, pool, gitInfo, gitTailParts, MARK, PALETTE,
+  sidebarWidth, canPruneColors, nameWithoutEmoji, markFill, formatShortcut, spaceMenuItems, nextSwatch, SEARCH_HINT_WIDTH,
 } from "../mods/hee-space-list/logic.js";
 
 const sp = (o = {}) => ({ id: "s1", index: 0, name: "herdr", named: false, folder: "/home/x", machine: null, branch: null, active: false, status: null, tabs: [{ id: "tb1" }], ...o });
@@ -200,4 +201,82 @@ test("marksAreLetters: color일 때만 false", () => {
   assert.equal(marksAreLetters({ space_marks: "letter" }), true);
   assert.equal(marksAreLetters({}), true);
   assert.equal(marksAreLetters(undefined), true);
+});
+
+test("sidebarWidth: 모르면 넓은 것으로", () => {
+  assert.equal(sidebarWidth({ id: "sidebar", size: { px: 220 } }), 220);
+  assert.equal(sidebarWidth({ id: "sidebar" }), Infinity);
+  assert.equal(sidebarWidth(null), Infinity);
+  assert.ok(SEARCH_HINT_WIDTH > 160);
+});
+
+test("formatShortcut: mac 기호와 그 외 이름", () => {
+  assert.equal(formatShortcut("secondary-k", true), "⌘K");
+  assert.equal(formatShortcut("secondary-k", false), "Ctrl K");
+  assert.equal(formatShortcut("ctrl-shift-p", true), "⌃⇧P");
+  assert.equal(formatShortcut("cmd-alt-left", true), "⌥⌘Left");
+  assert.equal(formatShortcut("escape", true), "Esc");
+  assert.equal(formatShortcut("ctrl-b c", true), "⌃B, C");
+  assert.equal(formatShortcut("ctrl-A", true), "⌃⇧A");
+  assert.equal(formatShortcut("ctrl--", true), "⌃-");
+  assert.equal(formatShortcut("shift", true), "⇧");
+  assert.equal(formatShortcut(undefined, true), "");
+});
+
+test("nameWithoutEmoji: 마크가 보여 주는 앞 이모지만 뺀다", () => {
+  assert.equal(nameWithoutEmoji("🚀 launch", null), "launch");
+  assert.equal(nameWithoutEmoji("🚀launch", null), "launch");
+  assert.equal(nameWithoutEmoji("🚀 launch", "└─"), "🚀 launch");
+  assert.equal(nameWithoutEmoji("herdr", null), "herdr");
+  assert.equal(nameWithoutEmoji("🚀", null), "🚀");
+  assert.equal(nameWithoutEmoji("a 🚀", null), "a 🚀");
+});
+
+test("canPruneColors: 모든 머신이 읽힌 뒤에만 색을 버린다", () => {
+  const ready = [{ name: "local", layout: "ready" }, { name: "vps", layout: "ready" }];
+  const known = [{ name: "vps", state: "connected" }];
+  assert.equal(canPruneColors(2, ready, known, true), true);
+  assert.equal(canPruneColors(0, ready, known, true), false);
+  assert.equal(canPruneColors(2, ready, known, false), false);
+  assert.equal(canPruneColors(2, [], known, true), false);
+  assert.equal(canPruneColors(2, [ready[0], { name: "vps", layout: "loading" }], known, true), false);
+  assert.equal(canPruneColors(2, ready, [{ name: "vps", state: "asleep" }], true), false);
+  assert.equal(canPruneColors(2, [ready[0]], known, true), false);
+});
+
+test("assignColors: prune=false면 사라진 space의 색을 지킨다", () => {
+  const colors = { s1: "ansi3", gone: "ansi4" };
+  const kept = assignColors([sp()], colors, PALETTE, false);
+  assert.equal(kept.kept.gone, "ansi4");
+  assert.equal(kept.changed, false);
+  const pruned = assignColors([sp()], colors);
+  assert.equal("gone" in pruned.kept, false);
+  assert.equal(pruned.changed, true);
+});
+
+test("markFill: 글자 모드는 MARK, 점 모드는 테마 색", () => {
+  const t = { ansi3: "#theme3", ansi6: "#theme6" };
+  assert.equal(markFill("ansi3", true, t), MARK.ansi3);
+  assert.equal(markFill("ansi3", false, t), "#theme3");
+  assert.equal(markFill(undefined, true, t), MARK.ansi6);
+  assert.equal(markFill(undefined, false, t), "#theme6");
+  assert.equal(markFill("#112233", false, t), "#112233");
+});
+
+test("spaceMenuItems: 내장 menu의 항목 순서에 Color가 Close 앞", () => {
+  const labels = (g) => spaceMenuItems(g).map((i) => i.label);
+  assert.deepEqual(labels(null), ["Rename", "Color", "Close"]);
+  assert.deepEqual(labels("main"), ["Rename", "New worktree", "Open worktree", "Color", "Close"]);
+  assert.deepEqual(labels("linked"), ["Rename", "New worktree", "Open worktree", "Remove worktree", "Color", "Close"]);
+  const close = spaceMenuItems(null).at(-1);
+  assert.deepEqual([close.command, close.separated], ["space.close", true]);
+  assert.deepEqual(spaceMenuItems("linked").filter((i) => i.kind === "worktree").map((i) => i.action), ["new", "open", "remove"]);
+});
+
+test("nextSwatch: 좌우 이동은 돌아 들어간다", () => {
+  assert.equal(nextSwatch(-1, "right", 6), 0);
+  assert.equal(nextSwatch(-1, "left", 6), 5);
+  assert.equal(nextSwatch(5, "right", 6), 0);
+  assert.equal(nextSwatch(0, "left", 6), 5);
+  assert.equal(nextSwatch(2, "right", 6), 3);
 });
