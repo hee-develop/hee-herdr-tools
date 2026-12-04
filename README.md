@@ -8,7 +8,7 @@ Herdr용 개인 커스텀 mod, 레이아웃, 바깥 기능(두 번째 창, 알�
 | --- | --- |
 | `mods/` | herdr mod(herdr 기능). 폴더마다 `README.md`가 있습니다. |
 | `extensions/` | herdr가 지원하지 않아 바깥에 구현한 기능. 폴더마다 `README.md`가 있습니다. |
-| `layouts/` | 메인 창(`main-window`)과 두 번째 창(`second-window`)의 `my-main.json` 레이아웃. 두 번째 창에는 `system-notify` 블록이 없습니다. |
+| `layouts/` | 메인 창(`main-window`)과 두 번째 창(`second-window`)의 `my-main.json` 레이아웃. 두 번째 창에는 `system-notify` 블록이 없습니다. Herdr 0.1.20 기본 `main`(시트 룩)을 바탕으로 직접 만든 mod를 적용했습니다. |
 | `scripts/` | 설치·동기화 스크립트(`hee-herdr-tools.sh`). |
 | `dev/` | 개발용 점검 스크립트(`check-all.sh`, `scan-private.sh`). |
 | `tests/` | mod 로직과 스크립트의 단위 테스트. |
