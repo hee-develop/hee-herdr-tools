@@ -41,3 +41,44 @@ export function lightsPadding(root, w, zoom) {
 
 // 옆 패널 버튼이 켜져 있는가: 패널이 보이고 그 스택의 활성 자식이 id.
 export const panelIsOn = (panel, body, id) => Boolean(panel && !panel.hidden && body?.active === id);
+
+// --- 탭 목록 가로 스크롤 (herdr의 스크롤 영역은 오프셋을 지정할 수 없어 직접 계산한다) ---
+// 단위는 레이아웃 px(on_size_change 값은 zoom으로 나눈 뒤 넘긴다).
+
+// 휠 한 번에 가로로 움직일 거리: 더 크게 움직인 축을 쓴다. 세로 휠도 가로 스크롤이 된다.
+export const wheelAmount = (delta) => (Math.abs(delta?.x ?? 0) > Math.abs(delta?.y ?? 0) ? delta.x : delta?.y ?? 0);
+
+// 스크롤 위치를 0..(content - viewport)로 자른다.
+export const clampScroll = (x, content, viewport) => Math.max(0, Math.min(x, Math.max(0, content - viewport)));
+
+// 탭 폭 목록과 간격으로 각 탭의 [left, right]와 전체 폭을 구한다.
+export function tabSpans(widths, gap) {
+  const spans = [];
+  let x = 0;
+  widths.forEach((w, i) => {
+    if (i) x += gap;
+    spans.push([x, x + w]);
+    x += w;
+  });
+  return { spans, content: x };
+}
+
+// span([left, right])이 보이도록 하는 최소 이동 위치. 이미 보이면 그대로, 화면보다 넓으면 왼쪽 끝을 맞춘다.
+export function revealScroll(x, span, viewport) {
+  if (!span || viewport <= 0) return x;
+  const [left, right] = span;
+  if (left < x) return left;
+  if (right > x + viewport) return Math.min(left, right - viewport);
+  return x;
+}
+
+// 스크롤바 thumb의 위치와 폭. 넘치지 않으면 null.
+export function thumbRect(x, content, viewport, min = 24) {
+  if (viewport <= 0 || content <= viewport + 0.5) return null;
+  const width = Math.max(min, (viewport * viewport) / content);
+  return { left: (viewport - width) * (clampScroll(x, content, viewport) / (content - viewport)), width };
+}
+
+// thumb를 dx만큼 끌었을 때의 스크롤 위치. start: 끌기 시작한 스크롤 위치.
+export const dragScroll = (start, dx, content, viewport, thumbWidth) =>
+  clampScroll(start + (dx * (content - viewport)) / Math.max(1, viewport - thumbWidth), content, viewport);

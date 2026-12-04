@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn } from "../mods/tabs-graph/logic.js";
+import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/tabs-graph/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: "i.svg", tint: true, tile: null, color: null, shell: false, agent: true, ...o });
 const shell = prog({ key: "shell", name: "zsh", agent: false, shell: true, icon: "sh.svg" });
@@ -84,4 +84,46 @@ test("panelIsOn", () => {
   assert.equal(panelIsOn({ hidden: false }, { active: "graph" }, "files"), false);
   assert.equal(panelIsOn(null, { active: "files" }, "files"), false);
   assert.equal(panelIsOn({ hidden: false }, null, "files"), false);
+});
+
+test("wheelAmount: 더 크게 움직인 축을 쓴다(세로 휠도 가로로)", () => {
+  assert.equal(wheelAmount({ x: 0, y: -40 }), -40);
+  assert.equal(wheelAmount({ x: -30, y: 5 }), -30);
+  assert.equal(wheelAmount({ x: 3, y: -3 }), -3);
+  assert.equal(wheelAmount(undefined), 0);
+});
+
+test("clampScroll: 0..(content - viewport)", () => {
+  assert.equal(clampScroll(-10, 500, 200), 0);
+  assert.equal(clampScroll(400, 500, 200), 300);
+  assert.equal(clampScroll(120, 500, 200), 120);
+  assert.equal(clampScroll(50, 100, 200), 0);
+});
+
+test("tabSpans: 간격을 넣어 탭 위치와 전체 폭을 구한다", () => {
+  assert.deepEqual(tabSpans([100, 50, 80], 3), { spans: [[0, 100], [103, 153], [156, 236]], content: 236 });
+  assert.deepEqual(tabSpans([], 3), { spans: [], content: 0 });
+});
+
+test("revealScroll: 보이면 그대로, 밖이면 최소 이동, 화면보다 넓으면 왼쪽 맞춤", () => {
+  assert.equal(revealScroll(100, [150, 250], 200), 100);
+  assert.equal(revealScroll(100, [40, 90], 200), 40);
+  assert.equal(revealScroll(0, [300, 380], 200), 180);
+  assert.equal(revealScroll(0, [300, 600], 200), 300);
+  assert.equal(revealScroll(70, undefined, 200), 70);
+  assert.equal(revealScroll(70, [0, 10], 0), 70);
+});
+
+test("thumbRect: 넘칠 때만, 폭은 비율(최소 24), 끝에서 오른쪽 끝", () => {
+  assert.equal(thumbRect(0, 200, 200), null);
+  assert.equal(thumbRect(0, 100, 0), null);
+  assert.deepEqual(thumbRect(0, 400, 200), { left: 0, width: 100 });
+  assert.deepEqual(thumbRect(200, 400, 200), { left: 100, width: 100 });
+  assert.equal(thumbRect(0, 10000, 200).width, 24);
+});
+
+test("dragScroll: thumb 이동을 스크롤 거리로 바꾸고 범위를 자른다", () => {
+  assert.equal(dragScroll(0, 50, 400, 200, 100), 100);
+  assert.equal(dragScroll(0, 500, 400, 200, 100), 200);
+  assert.equal(dragScroll(100, -500, 400, 200, 100), 0);
 });
