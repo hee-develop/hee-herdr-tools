@@ -62,18 +62,18 @@ test("tabLabel: 포커스 없는 쉘 pane은 lead가 아니라 제목이 무시�
 });
 
 
-test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 10", () => {
+test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 0", () => {
   const root = { traffic_lights: [76, 12], children: [{ id: "sidebar", size: { px: 100 } }] };
   const mac = { platform: "macos", titlebar: "none", fullscreen: false };
-  assert.equal(lightsPadding(root, mac, 1), Math.max(10, (76 + 64) / 1 - 100)); // 40
-  assert.equal(lightsPadding(root, mac, 2), 10); // (140/2) - 100 < 10
+  assert.equal(lightsPadding(root, mac, 1), Math.max(0, (76 + 64) / 1 - 100)); // 40
+  assert.equal(lightsPadding(root, mac, 2), 0); // (140/2) - 100 < 0
   assert.equal(lightsPadding({ ...root, children: [{ id: "sidebar", hidden: true, size: { px: 100 } }] }, mac, 1), 140);
   assert.equal(lightsPadding({ traffic_lights: [76, 12] }, mac, 1), 140); // 사이드바 없음
-  assert.equal(lightsPadding(root, { ...mac, fullscreen: true }, 1), 10);
-  assert.equal(lightsPadding(root, { ...mac, platform: "windows" }, 1), 10);
-  assert.equal(lightsPadding(root, { ...mac, titlebar: "system" }, 1), 10);
-  assert.equal(lightsPadding({ children: [] }, mac, 1), 10); // traffic_lights 없음
-  assert.equal(lightsPadding(root, null, 1), 10);
+  assert.equal(lightsPadding(root, { ...mac, fullscreen: true }, 1), 0);
+  assert.equal(lightsPadding(root, { ...mac, platform: "windows" }, 1), 0);
+  assert.equal(lightsPadding(root, { ...mac, titlebar: "system" }, 1), 0);
+  assert.equal(lightsPadding({ children: [] }, mac, 1), 0); // traffic_lights 없음
+  assert.equal(lightsPadding(root, null, 1), 0);
 });
 
 test("panelIsOn", () => {

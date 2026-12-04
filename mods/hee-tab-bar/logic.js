@@ -57,8 +57,8 @@ export function mix(background, foreground, weight) {
 export function lightsPadding(root, w, zoom) {
   const sidebar = find(root, "sidebar");
   return w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
-    ? Math.max(10, (root.traffic_lights[0] + 64) / zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
-    : 10;
+    ? Math.max(0, (root.traffic_lights[0] + 64) / zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
+    : 0;
 }
 
 // 옆 패널 버튼이 켜져 있는가: 패널이 보이고 그 스택의 활성 자식이 id.
