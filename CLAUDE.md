@@ -1,0 +1,28 @@
+# hee-herdr-tools
+
+macOS용 Herdr에 붙이는 개인 mod 모음입니다. 구조와 설치 방법은 [README](README.md)와 각 폴더의 README를 봅니다.
+
+## Herdr 작업 전
+
+- mod·레이아웃을 만들거나 고치기 전에 `~/.config/herdr-app/AGENTS.md`를 먼저 읽습니다. Herdr가 버전마다 다시 쓰는 파일이라 기억에 의존하지 않습니다.
+
+## 알림 헬퍼 빌드 (`extensions/notify-helper`)
+
+- 헬퍼는 `build.sh`로만 빌드합니다. `swiftc`를 직접 부르지 않습니다. `build.sh`가 `Info.plist`의 `LSMinimumSystemVersion`(12.0)을 `-target`으로 넘깁니다.
+- 타깃 없이 빌드하면 툴체인에 따라 최소 버전이 현재 OS보다 높게(macOS 27.2.1에서 28.0) 잡힙니다. 그러면 앱이 열리지 않고(`-10825`) 알림 권한이 거부되어(exit 3) Needs you 알림이 오지 않습니다.
+- 빌드·설치 후에는 `otool -l <바이너리> | grep -A3 LC_BUILD_VERSION | grep minos`가 `12.0`인지 확인합니다.
+- 앱 아이콘은 빌드할 때 설치된 Herdr.app에서 복사합니다. 저장소에 커밋하지 않습니다.
+- 두 번째 창에는 `system-notify`를 넣지 않습니다. 알림은 메인 창에서만 보냅니다.
+
+## 공개 저장소 점검
+
+- 이 저장소는 공개입니다. 커밋 전에 `sh dev/scan-private.sh`를 실행해 절대경로(`/Users/`), `soomgo`, 이메일, 토큰 패턴을 점검합니다. 발견이 있으면 종료코드 1입니다.
+- 현재 `mods/git-graph/repos.js`와 `tests/git-graph*.test.js`의 예시 경로·이메일은 걸립니다(테스트 값과 주석). 이 밖에 새로 걸린 항목만 문제로 봅니다.
+
+## Git·PR
+
+- 원격은 개인 계정의 저장소입니다. 활성 gh 계정이 회사 계정일 수 있으므로 계정을 전환하지 않고, gh 명령에는 개인 계정의 토큰을 지정합니다(`GH_TOKEN=$(gh auth token -u <개인 계정>)`).
+- 커밋 제목은 Conventional Commits를 따릅니다. 접두어(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` 등)는 영어로, 제목은 한글로 씁니다. 예: `docs: 저장소 CLAUDE.md 추가`
+- PR 제목에는 접두어를 붙이지 않고 평문으로 씁니다. 예: `CLAUDE.md 추가`, `알림 헬퍼가 알림을 보내지 못하는 문제 수정`, `herdr 세션을 읽으면 macOS의 알림을 제거하는 기능 추가`
+- 병합은 squash만 허용됩니다. 작업은 브랜치에서 하고 PR로 병합합니다.
+- 버그 수정 PR 본문은 `문제`, `기대결과`, `확인` 순서로 쓰고, 확인하지 못한 것은 `확인`에 적습니다.
