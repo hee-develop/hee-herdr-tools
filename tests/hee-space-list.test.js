@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   sidebarNarrow, place, rowHeight, where, base, glyph, tone, avatarFill, avatarInitial, assignColors, nestWorktrees,
-  planMoves, remoteNames, rebuilt, repoName, parseCounts, gitInfo, gitTailParts, MARK, PALETTE,
+  planMoves, remoteNames, rebuilt, repoName, parseCounts, both, pool, gitInfo, gitTailParts, MARK, PALETTE,
 } from "../mods/hee-space-list/logic.js";
 
 const sp = (o = {}) => ({ id: "s1", index: 0, name: "herdr", named: false, folder: "/home/x", machine: null, branch: null, active: false, status: null, tabs: [{ id: "tb1" }], ...o });
@@ -49,6 +49,11 @@ test("avatarFill / avatarInitial", () => {
   assert.equal(avatarInitial("가나"), "가");
   assert.equal(avatarInitial(""), "?");
   assert.equal(avatarInitial("😀x"), "😀"); // 서로게이트 쌍도 한 글자
+  assert.equal(avatarInitial("👍🏽 ok"), "👍🏽"); // 피부색
+  assert.equal(avatarInitial("🇰🇷 서울"), "🇰🇷"); // 국기
+  assert.equal(avatarInitial("1️⃣ one"), "1️⃣"); // keycap
+  assert.equal(avatarInitial("👨‍👩‍👧 home"), "👨‍👩‍👧"); // ZWJ 시퀀스
+  assert.equal(avatarInitial("1abc"), "1"); // 일반 숫자는 이모지가 아님
 });
 
 test("assignColors: 새 space에 가장 덜 쓰인 색, '~'는 건너뜀, 사라진 space 색 제거", () => {
@@ -124,6 +129,9 @@ test("repoName / parseCounts", () => {
   assert.equal(repoName("/Users/x/herdr/.git"), "herdr");
   assert.equal(repoName("/srv/git/herdr.git"), "herdr");
   assert.equal(repoName("/srv/git/herdr"), "herdr");
+  assert.equal(repoName("/p/project/.bare"), "project");
+  assert.equal(repoName("/p/.bare"), "p");
+  assert.equal(repoName("/p/.bare.git"), ".bare");
   assert.deepEqual(parseCounts(true, "2\t3\n"), [2, 3]);
   assert.deepEqual(parseCounts(false, ""), [0, 0]);
 });
@@ -147,4 +155,31 @@ test("gitTailParts: 이름이 말해 주면 생략, master/main 생략, worktree
   assert.equal(gitTailParts(g("R", false, { name: "herdr", branch: "Spike" }), null, "spike").where, "herdr");
   assert.equal(gitTailParts(g("R", false, { name: "herdr", branch: "main" }), null, "herdr").where, "");
   assert.equal(gitTailParts({ name: "r", branch: undefined, ahead: 0, behind: 0 }, null, "x").where, "r · detached");
+});
+
+test("gitTailParts: 이모지로 시작하는 이름은 이모지를 뺀 글자로도 비교", () => {
+  assert.equal(gitTailParts(g("R", false, { name: "herdr", branch: "spike" }), null, "🚀 spike").where, "herdr");
+  assert.equal(gitTailParts(g("R", false, { name: "herdr", branch: "spike" }), null, "🚀 Herdr").where, "spike");
+  assert.equal(gitTailParts(g("R", false, { name: "herdr", branch: "spike" }), null, "🚀 other").where, "herdr · spike");
+});
+
+test("both: 하나가 실패해도 다른 쪽이 끝난 뒤에 거부", async () => {
+  let slowDone = false;
+  const slow = new Promise((ok) => setTimeout(() => { slowDone = true; ok(2); }, 20));
+  await assert.rejects(both(Promise.reject(new Error("x")), slow), /x/);
+  assert.equal(slowDone, true);
+  assert.deepEqual(await both(Promise.resolve(1), Promise.resolve(2)), [1, 2]);
+});
+
+test("pool: 동시 실행은 limit개 이하, 모든 항목을 한 번씩 처리", async () => {
+  let running = 0, peak = 0;
+  const seen = [];
+  await pool([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+    running++; peak = Math.max(peak, running);
+    await new Promise((ok) => setTimeout(ok, 5));
+    seen.push(n); running--;
+  });
+  assert.equal(peak, 3);
+  assert.deepEqual(seen.sort(), [1, 2, 3, 4, 5, 6, 7]);
+  await pool([], 3, async () => assert.fail());
 });
