@@ -276,7 +276,10 @@
                   },
                   "min": 90,
                   "content": {
-                    "mod": "hee-space-list"
+                    "mod": "sheet-side",
+                    "props": {
+                      "part": "spaces"
+                    }
                   }
                 },
                 {
@@ -287,7 +290,10 @@
                   },
                   "min": 90,
                   "content": {
-                    "mod": "hee-agent-list"
+                    "mod": "sheet-side",
+                    "props": {
+                      "part": "agents"
+                    }
                   }
                 }
               ]

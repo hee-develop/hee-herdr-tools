@@ -22,8 +22,6 @@ Herdr용 개인 커스텀 mod, 레이아웃, 바깥 기능(두 번째 창, 알�
 | [branch-switch](mods/branch-switch/README.md) | VS Code "Checkout to..."와 같은 브랜치/태그 전환 퀵 픽 |
 | [file-changes](mods/file-changes/README.md) | Git 변경 파일 목록, diff, 커밋, 다중 선택 Discard 패널 |
 | [git-graph](mods/git-graph/README.md) | Git 그래프 패널(서드파티 복제본, 브랜치 다중 선택 추가) |
-| [hee-agent-list](mods/hee-agent-list/README.md) | 에이전트를 우선순위/space별로 묶어 보여 주는 사이드바 |
-| [hee-space-list](mods/hee-space-list/README.md) | 고정 색 아바타, worktree 묶음, 브랜치 표시가 있는 space 목록 |
 | [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목 추적과 창 버튼이 있는 탭 바 |
 | [mem-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code 사용 한도 게이지 |
 | [system-notify](mods/system-notify/README.md) | 에이전트 입력 대기/완료 시 macOS 알림 |
@@ -81,5 +79,5 @@ sh dev/scan-private.sh       # 공개 전 개인정보(절대경로, 이메일, 
 
 이 저장소에서 새로 작성한 코드는 MIT(`LICENSE`)입니다. 예외는 다음과 같습니다.
 
-- `mods/hee-agent-list`, `mods/file-changes`, `mods/hee-space-list`, `mods/hee-tab-bar`: Herdr 내장 mod를 수정한 파생물이라 Apache License 2.0을 따릅니다(`LICENSES/Apache-2.0-Herdr.txt`).
+- `mods/file-changes`, `mods/hee-tab-bar`: Herdr 내장 mod를 수정한 파생물이라 Apache License 2.0을 따릅니다(`LICENSES/Apache-2.0-Herdr.txt`).
 - `mods/git-graph`: 원본의 MIT 라이선스(`mods/git-graph/LICENSE`)를 따릅니다.
