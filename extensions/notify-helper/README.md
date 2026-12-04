@@ -7,6 +7,9 @@ space별로 알림센터에서 접히는 macOS 알림을 올리는 헬퍼 앱(`h
 범용 알림 도구(`terminal-notifier`)는 macOS의 `threadIdentifier`(알림센터에서 접히는 묶음)를 지원하지 않아 space별 묶음을 만들 수 없습니다. 그래서 `UserNotifications`를 직접 쓰는 작은 Swift 앱을 만들었습니다.
 
 - 인자가 있으면(`--title` 등) 알림을 올리고 종료합니다. 인자: `--title`, `--subtitle`, `--body`, `--id`(같으면 이전 알림 교체), `--thread`(알림센터 묶음), `--terminal`, `--herdr-app`.
+- `--remove id1,id2,...`: 해당 id의 알림을 알림센터(전달된 알림)와 예약 목록에서 지우고 종료합니다. 프로세스가 바로 끝나면 요청이 유실될 수 있어 `getDeliveredNotifications` 콜백에서 종료합니다. 알림 권한은 요청하지 않습니다. `mods/system-notify`가 사용자가 세션을 읽었을 때 호출합니다.
+- `--delivered`: 알림센터에 남은 알림 id를 한 줄에 하나씩 출력하고 종료합니다(테스트·디버그용). 값 없는 플래그입니다.
+- 인자 처리 순서는 `--remove`, `--delivered`, `--title`(올리기), 그 외(클릭으로 실행돼 대기) 순입니다.
 - 알림을 클릭하면 macOS가 앱을 다시 띄우고, 앱은 `<herdr-app> do agent.focus {"terminal": ...}`로 그 에이전트에 포커스한 뒤 Herdr를 앞으로 가져옵니다.
 - 처음 실행하면 알림 권한을 요청합니다. 거부되면 종료코드 3으로 끝납니다.
 
