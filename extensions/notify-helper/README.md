@@ -29,7 +29,7 @@ space별로 알림센터에서 접히는 macOS 알림을 올리는 헬퍼 앱(`h
 sh extensions/notify-helper/build.sh [out_dir]   # 기본: 저장소 루트의 build/
 ```
 
-`src/main.swift`를 `swiftc -O`로 빌드하고 `Info.plist`를 넣어 `herdr-notify.app`을 만든 뒤 ad-hoc 서명(`codesign`)합니다. `Herdr.icns`는 빌드 시점에 `/Applications/Herdr.app`에서 복사하며 저장소에는 포함하지 않습니다(없으면 경고만 하고 아이콘 없이 빌드). 설치 위치를 바꾸려면 만들어진 앱을 원하는 곳에 복사하면 되지만, `mods/system-notify`는 `~/.local/share/herdr-notify/herdr-notify.app`을 찾습니다.
+`src/main.swift`를 `swiftc -O`로 빌드하고(배포 타깃은 `Info.plist`의 `LSMinimumSystemVersion`으로 고정합니다. 생략하면 오래된 툴체인이 현재 OS보다 높은 최소 버전을 잡아 앱이 열리지 않고 알림이 오지 않습니다) `Info.plist`를 넣어 `herdr-notify.app`을 만든 뒤 ad-hoc 서명(`codesign`)합니다. `Herdr.icns`는 빌드 시점에 `/Applications/Herdr.app`에서 복사하며 저장소에는 포함하지 않습니다(없으면 경고만 하고 아이콘 없이 빌드). 설치 위치를 바꾸려면 만들어진 앱을 원하는 곳에 복사하면 되지만, `mods/system-notify`는 `~/.local/share/herdr-notify/herdr-notify.app`을 찾습니다.
 
 빌드한 앱을 직접 시험하려면:
 
