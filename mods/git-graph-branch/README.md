@@ -13,7 +13,7 @@ Git 커밋 그래프 패널입니다.
 
 ## 원본과 변경점
 
-[rabeeh-ta/herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph)(MIT, 코드 안의 버전 0.3.2)를 복사해 수정한 서드파티 복제본입니다. 원본 라이선스는 이 폴더의 `LICENSE`, 아이콘 일부의 출처는 `icons/LICENSE-lucide.txt`, 전체 고지는 루트의 `NOTICE`에 있습니다.
+[rabeeh-ta/herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph)(MIT, 코드 안의 버전 0.3.3)를 복사해 수정한 서드파티 복제본입니다. 원본 라이선스는 이 폴더의 `LICENSE`, 아이콘 일부의 출처는 `icons/LICENSE-lucide.txt`, 전체 고지는 루트의 `NOTICE`에 있습니다.
 
 이 저장소에서 바꾼 부분:
 

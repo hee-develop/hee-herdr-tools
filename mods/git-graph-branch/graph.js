@@ -23,7 +23,8 @@ function location(folder) {
 }
 
 const PAGE = 300, ROW = 24, LANE = 12, PAD = 6, DIFF_ROW = 20;
-// The details pane (and the diff inside it): its default height and how far a drag may take it.
+// The details pane (and the diff inside it): its automatic height, and how far a drag may take it.
+// Automatic: DETAILS_H, or all the room a short history leaves below the commits.
 const DETAILS_H = 320, DETAILS_MIN = 140, DETAILS_ROOM = 180;
 // Herdr 0.1.12 zooms a list itself ("Lists in mods follow the zoom"): its row
 // heights and the lines painted in its rows are layout units there, where before
@@ -141,7 +142,7 @@ export class Graph {
     this.selections = new Map(); this.seenFilter = shared("git-graph-branch.filter")?.at;
     this.filterState = InputState.new({ placeholder: "Filter branches" });
     this.filterState.on("change", (_e, cx) => cx.notify());
-    this.graphMax = 160; this.scale = null; this.rootH = null; this.detailsH = DETAILS_H;
+    this.graphMax = 160; this.scale = null; this.rootH = null; this.detailsH = 0;
     this.watchToken = 0; this.seenChange = shared("git-graph.changed");
     this.cols = withDefaults(); this.drag = null;
     this.seen = new Map(); this.commitDetails = new Map();
@@ -485,15 +486,20 @@ export class Graph {
     if (this.cols[key] !== COLUMNS[key].width) { this.cols = { ...this.cols, [key]: COLUMNS[key].width }; this.saveColumns(); cx.notify(); }
   }
 
-  // The details pane's top edge: a press starts a drag, a double press goes back to the default height.
+  // The details pane's top edge: a press starts a drag, a double press goes back to the automatic height.
   startResize(e, cx) {
     cx.stop_propagation();
     if (e.click_count < 2) { this.drag = { key: "details", y: e.position.y, from: this.detailsHeight() }; return; }
-    if (this.detailsH !== DETAILS_H) { this.detailsH = DETAILS_H; this.saveDetails(); cx.notify(); }
+    if (this.detailsH !== 0) { this.detailsH = 0; this.saveDetails(); cx.notify(); }
   }
   clampDetails(h) { return Math.round(Math.max(DETAILS_MIN, Math.min(Math.max(DETAILS_MIN, (this.rootH ?? Infinity) - DETAILS_ROOM), h))); }
   // The window may have shrunk since it was dragged.
-  detailsHeight() { return this.clampDetails(this.detailsH); }
+  detailsHeight() {
+    if (this.detailsH > 0) return this.clampDetails(this.detailsH);
+    // The room below the commits; DETAILS_ROOM minus its three commit rows is the chrome above them.
+    const rows = (this.commits.length + (this.hasMore ? 1 : 0)) * this.rowH();
+    return this.clampDetails(Math.max(DETAILS_H, (this.rootH ?? 900) - (DETAILS_ROOM - 3 * this.rowH()) - rows));
+  }
   saveDetails() { this.seenDetails = JSON.stringify(this.detailsH); setShared("git-graph-branch.detailsHeight", this.detailsH); }
 
   moveDrag(e, cx) {
@@ -1006,7 +1012,7 @@ export class Graph {
     const savedCols = shared("git-graph.columns"), seen = JSON.stringify(savedCols ?? null);
     if (!this.drag && seen !== this.seenCols) { this.seenCols = seen; this.cols = withDefaults(savedCols); }
     const savedH = shared("git-graph-branch.detailsHeight"), seenH = JSON.stringify(savedH ?? null);
-    if (!this.drag && seenH !== this.seenDetails) { this.seenDetails = seenH; this.detailsH = typeof savedH === "number" && Number.isFinite(savedH) ? savedH : DETAILS_H; }
+    if (!this.drag && seenH !== this.seenDetails) { this.seenDetails = seenH; this.detailsH = typeof savedH === "number" && Number.isFinite(savedH) && savedH > 0 ? savedH : 0; }
     const fetched = shared("git-graph.fetched");
     if (fetched?.at !== this.seenFetched) { this.seenFetched = fetched?.at; if (fetched?.root) this.fetchErrors.delete(fetched.root); }
     // After an action (here, or from a Manygit row's menu) the graph or the list reads again.
@@ -1035,7 +1041,7 @@ export class Graph {
       .on_size_change((size, cx) => {
         const width = size.width / this.unit(), height = Math.round(size.height / this.unit()), graphMax = Math.max(60, Math.round(width * 0.4));
         this.width = width;
-        // The height only matters while it caps the details pane (see clampDetails).
+        // The height sets the details pane's cap and its automatic height (see detailsHeight).
         if (height !== this.rootH || graphMax !== this.graphMax) { this.rootH = height; this.graphMax = graphMax; cx.notify(); }
       })
       .child(this.header(t))
