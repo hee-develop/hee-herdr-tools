@@ -93,14 +93,3 @@ export function revealScroll(x, span, viewport) {
   if (right > x + viewport) return Math.min(left, right - viewport);
   return x;
 }
-
-// 스크롤바 thumb의 위치와 폭. 넘치지 않으면 null.
-export function thumbRect(x, content, viewport, min = 24) {
-  if (viewport <= 0 || content <= viewport + 0.5) return null;
-  const width = Math.max(min, (viewport * viewport) / content);
-  return { left: (viewport - width) * (clampScroll(x, content, viewport) / (content - viewport)), width };
-}
-
-// thumb를 dx만큼 끌었을 때의 스크롤 위치. start: 끌기 시작한 스크롤 위치.
-export const dragScroll = (start, dx, content, viewport, thumbWidth) =>
-  clampScroll(start + (dx * (content - viewport)) / Math.max(1, viewport - thumbWidth), content, viewport);

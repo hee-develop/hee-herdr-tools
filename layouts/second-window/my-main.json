@@ -248,7 +248,7 @@
               "id": "sidebar-top",
               "type": "block",
               "size": {
-                "px": 46
+                "px": 40
               },
               "window_drag": true,
               "content": {
@@ -316,7 +316,7 @@
               "id": "tabs",
               "type": "block",
               "size": {
-                "px": 46
+                "px": 40
               },
               "window_drag": true,
               "content": {

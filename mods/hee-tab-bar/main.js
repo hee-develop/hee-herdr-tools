@@ -3,10 +3,9 @@ import { View, div, svg, image } from "gpui-kit";
 import { Button, h_flex } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
-import { tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll, inkOn, mix } from "./logic.js";
+import { tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, inkOn, mix } from "./logic.js";
 
 const TAB_HEIGHT = 35;
-const THUMB = 3; // 스크롤바 두께: 기본 스크롤바(6px로 가정)의 절반
 
 function savedPanels() {
   try {
@@ -22,7 +21,7 @@ export default class Tabs extends View {
     // 탭 목록 가로 스크롤 상태(레이아웃 px). widths: 탭 id → slot 폭, viewport: 탭 영역 폭.
     // ScrollHandle은 오프셋을 지정할 수 없어 직접 계산한다.
     this.x = 0; this.widths = {}; this.viewport = 0;
-    this.follow = true; this.hover = false; this.drag = null;
+    this.follow = true;
   }
 
   savePanel(space, value) {
@@ -125,7 +124,6 @@ export default class Tabs extends View {
       this.follow = false;
     }
     this.x = clampScroll(this.x, content, this.viewport);
-    const thumb = thumbRect(this.x, content, this.viewport);
 
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "graph"];
     const windows = w?.platform === "windows";
@@ -169,7 +167,7 @@ export default class Tabs extends View {
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = c.id; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
-          // 탭에서 누르지 않은 놓기(스크롤바 끌기를 탭 위에서 끝낸 경우 등)는 무시한다.
+          // 탭에서 누르지 않은 놓기는 무시한다.
           if (!from) return;
           if (from !== c.id && shown.some(tab => tab.id === from)) run("tab.move", { id: from, index: i + 1 });
           else run("tab.select", { id: c.id });
@@ -233,26 +231,13 @@ export default class Tabs extends View {
           this.viewport = width; this.follow = true;
           cx.notify();
         })
-        .on_hover((hovered, cx) => { this.hover = hovered; cx.notify(); })
         .on_scroll_wheel((e, cx) => {
           const next = clampScroll(this.x - wheelAmount(e.delta), content, this.viewport);
           if (next === this.x) return;
           this.x = next;
           cx.notify();
         })
-        // 스크롤바 끌기: 영역을 벗어나도 따라가고, 버튼을 놓으면 끝낸다.
-        .on_window_mouse_move((e, cx) => {
-          if (!this.drag || !thumb) return;
-          if (e.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
-          this.x = dragScroll(this.drag.x, e.position.x / zoomValue - this.drag.at, content, this.viewport, thumb.width);
-          cx.notify();
-        })
-        .on_window_mouse_up("left", (_e, cx) => { if (this.drag) { this.drag = null; cx.notify(); } })
-        .child(h_flex().absolute().top(0).left(-this.x).h_full().items_end().children(shown.map(item)))
-        // 넘칠 때만, 탭 영역 위에 있거나 끄는 중에 얇은 스크롤바를 그린다. 탭 아래는 시트와 이어지므로 위쪽에 둔다.
-        .when(thumb && (this.hover || this.drag), el => el.child(div().id("tab-thumb").absolute().top(3).left(thumb.left).w(thumb.width).h(THUMB).rounded(THUMB / 2)
-          .bg(t.dim).opacity(this.drag ? 0.9 : 0.6)
-          .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.drag = { at: e.position.x / zoomValue, x: this.x }; cx.notify(); }))))
+        .child(h_flex().absolute().top(0).left(-this.x).h_full().items_end().children(shown.map(item))))
       .child(div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center()
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
