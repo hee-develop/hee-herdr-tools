@@ -25,4 +25,4 @@ herdr 내장 `tabs` mod(0.1.20)를 복제해 수정한 파생물입니다(Apache
 ## 의존
 
 - 레이아웃의 `panel`, `panel-body`, `sidebar` 블록 id를 읽고 `layout.show`/`layout.select`로 옆 패널을 조작합니다.
-- 아이콘은 herdr 내장 mod(`files`, `changes`, `pane`, `workspace-chrome`, `menu`, `new-menu`)와 서드파티 `git-graph` mod의 `icons/graph.svg`를 씁니다. `Git` 버튼 아이콘 경로는 `mods/git-graph/icons/graph.svg`로 고정돼 있어, 이 저장소의 `git-graph-branch`가 아니라 herdr 홈에 설치된 `git-graph` mod를 참조합니다.
+- 아이콘은 herdr 내장 mod(`files`, `changes`, `pane`, `workspace-chrome`, `menu`, `new-menu`)와 이 저장소 `git-graph-branch` mod의 `icons/graph.svg`를 씁니다. `Git` 버튼 아이콘 경로는 `mods/git-graph-branch/icons/graph.svg`입니다.

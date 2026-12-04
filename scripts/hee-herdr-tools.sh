@@ -14,8 +14,6 @@ NOTIFY=$ROOT/.local/share/herdr-notify
 BACKUP_ROOT=$ROOT/.local/state/hee-herdr-tools/backup
 # 두 번째 홈에서 제외하는 mod (알림은 메인 창에서만)
 SECOND_SKIP="system-notify"
-# 저장소에 없지만 두 번째 홈에 링크해 두는 서드파티 mod (메인 홈에 있을 때만)
-SECOND_EXTRA="git-graph"
 
 # herdr가 mod 폴더에 다시 쓰는 파일 (비교·삭제 대상 제외)
 RSYNC_EX="--exclude=README.md --exclude=gpui-kit.d.ts --exclude=herdr.d.ts --exclude=jsconfig.json --exclude=.DS_Store"
@@ -99,9 +97,6 @@ second_mods() {
   for m in $(repo_mods); do
     case " $SECOND_SKIP " in *" $m "*) continue ;; esac
     echo "$m"
-  done
-  for m in $SECOND_EXTRA; do
-    if [ -e "$MAIN/mods/$m" ]; then echo "$m"; fi
   done
   return 0
 }
