@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, readlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "extensions", "statusline-patch", "patch-statusline.sh");
+const INSTALLER = new URL("../scripts/hee-herdr-tools.sh", import.meta.url);
 const hasJq = spawnSync("jq", ["--version"]).status === 0;
+const hasRsync = spawnSync("rsync", ["--version"]).status === 0;
 
 // 패치 전 상태줄 스크립트의 캐시 기록 블록만 담은 최소 픽스처.
 const ORIGINAL = String.raw`#!/bin/bash
@@ -35,6 +37,13 @@ function fixture(content = ORIGINAL) {
 
 function run(home, ...args) {
   return spawnSync("sh", [SCRIPT, ...args], { env: { ...process.env, HEE_HERDR_TOOLS_HOME: home }, encoding: "utf8" });
+}
+
+function install(home, ...args) {
+  return spawnSync("sh", [fileURLToPath(INSTALLER), "install", ...args], {
+    env: { ...process.env, HEE_HERDR_TOOLS_HOME: home },
+    encoding: "utf8",
+  });
 }
 
 function backups(home) {
@@ -132,6 +141,65 @@ test("알 수 없는 옵션은 종료코드 2", () => {
   try {
     assert.equal(run(f.home, "--nope").status, 2);
   } finally { f.cleanup(); }
+});
+
+test("선택 설치에서 상태줄 패치는 명시적으로 요청하고 미리 볼 수 있다", { skip: !(hasJq && hasRsync) }, (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const main = join(f.home, ".config", "herdr-app");
+  const second = join(f.home, ".config", "herdr-app-2");
+  mkdirSync(main, { recursive: true });
+  mkdirSync(second);
+  const args = ["--only", "branch-switch,usage-bar"];
+
+  const preview = install(f.home, ...args, "--patch-statusline", "--dry-run");
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /\+\s+account=/);
+  assert.deepEqual(readdirSync(main), []);
+  assert.deepEqual(readdirSync(second), []);
+  assert.equal(readFileSync(f.target, "utf8"), ORIGINAL);
+  assert.deepEqual(backups(f.home), []);
+
+  const mainMods = join(main, "mods");
+  const unselected = join(mainMods, "git-graph", "main.js");
+  mkdirSync(dirname(unselected), { recursive: true });
+  writeFileSync(unselected, "local version");
+
+  const ordinary = install(f.home, ...args);
+  assert.equal(ordinary.status, 0, ordinary.stderr);
+  assert.equal(readFileSync(f.target, "utf8"), ORIGINAL);
+  assert.deepEqual(readdirSync(mainMods).sort(), ["branch-switch", "git-graph", "mem-bar"]);
+  assert.equal(readFileSync(unselected, "utf8"), "local version");
+  assert.deepEqual(readdirSync(join(second, "mods")).sort(), ["branch-switch", "mem-bar"]);
+  assert.equal(readlinkSync(join(second, "mods", "mem-bar")), join(mainMods, "mem-bar"));
+  assert.equal(existsSync(join(main, "layouts")), false);
+
+  const installed = install(f.home, ...args, "--patch-statusline");
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.equal(run(f.home, "--check").status, 0);
+  const saved = backups(f.home);
+  assert.equal(saved.length, 1);
+  assert.equal(readFileSync(saved[0], "utf8"), ORIGINAL);
+  assert.equal(install(f.home, ...args, "--patch-statusline").status, 0);
+  assert.deepEqual(backups(f.home), saved);
+});
+
+test("알 수 없는 선택이나 패치할 수 없는 상태줄은 설치 전에 거부한다", { skip: !(hasJq && hasRsync) }, (t) => {
+  const f = fixture("echo custom\n");
+  t.after(f.cleanup);
+  const main = join(f.home, ".config", "herdr-app");
+  mkdirSync(main, { recursive: true });
+  for (const args of [
+    ["--only", "branch-switch,typo"],
+    ["--only", "branch-switch,"],
+    ["--only", "branch-switch", "--patch-statusline"],
+  ]) {
+    const result = install(f.home, ...args);
+    assert.equal(result.status, 2, result.stderr);
+    assert.deepEqual(readdirSync(main), []);
+    assert.equal(readFileSync(f.target, "utf8"), "echo custom\n");
+    assert.deepEqual(backups(f.home), []);
+  }
 });
 
 test("패치된 스크립트 실행: 캐시에 account 기록(CLAUDE_CONFIG_DIR 우선, 없으면 HOME, 못 구하면 null)", { skip: !hasJq && "jq 없음" }, () => {

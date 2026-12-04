@@ -10,7 +10,13 @@ Claude Code 상태줄 스크립트가 `rate-limits.json` 캐시에 계정(`accou
 
 ## 설치
 
-일괄 설치 `sh scripts/hee-herdr-tools.sh install`은 이 패치를 적용하지 않습니다. 저장소 밖(`~/.claude`) 파일이라 이 스크립트를 직접 실행해야 합니다.
+설치 명령에 `--patch-statusline`을 붙이면 mod와 함께 적용됩니다. `usage-bar`만 설치하면서 패치를 적용하려면 다음과 같이 실행합니다.
+
+```sh
+sh scripts/hee-herdr-tools.sh install --only usage-bar --patch-statusline
+```
+
+패치만 적용하거나 결과를 확인하려면 아래 명령을 사용합니다.
 
 ```sh
 sh extensions/statusline-patch/patch-statusline.sh --check     # 이미 적용돼 있으면 0, 패치가 필요하면 1, 알 수 없는 내용이면 2

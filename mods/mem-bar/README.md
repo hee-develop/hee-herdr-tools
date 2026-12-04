@@ -31,4 +31,4 @@ herdr 내장 mod의 복제본이 아니라 이 저장소에서 새로 작성한 
 
 - macOS의 `sysctl`, `vm_stat`.
 - 사용량 값: Claude Code 상태줄 스크립트(`~/.claude/statusline-command.sh`)가 렌더링할 때마다 남기는 `~/.claude/state/rate-limits.json` 캐시. 상태줄이 갱신되지 않으면 값도 갱신되지 않습니다.
-- 계정 표시: 위 캐시의 `account` 필드가 필요하며, 이 필드는 [extensions/statusline-patch](../../extensions/statusline-patch/README.md)로 상태줄 스크립트를 패치해야 기록됩니다. 패치하지 않으면 `계정 정보 없음`이 표시됩니다.
+- 계정 표시: 위 캐시의 `account` 필드가 필요합니다. 설치할 때 `--patch-statusline`을 붙이면 [상태줄 패치](../../extensions/statusline-patch/README.md)가 이 필드를 기록하도록 설정합니다. 캐시에 계정이 없으면 `계정 정보 없음`이 표시됩니다.

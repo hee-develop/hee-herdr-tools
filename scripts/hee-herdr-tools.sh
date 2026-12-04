@@ -1,6 +1,7 @@
 #!/bin/sh
 # hee-herdr-tools: 저장소(원본) <-> herdr 홈 설치·동기화.
-#   status | install [--dry-run] [--skip-notify] | capture [--dry-run] [--force]
+#   status | install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--patch-statusline]
+#   capture [--dry-run] [--force]
 # 대상 루트는 HEE_HERDR_TOOLS_HOME(기본 $HOME)으로 바꿀 수 있다.
 set -eu
 
@@ -21,6 +22,8 @@ RSYNC_EX="--exclude=README.md --exclude=gpui-kit.d.ts --exclude=herdr.d.ts --exc
 STAMP=$(date +%Y%m%d-%H%M%S)
 BACKUP=$BACKUP_ROOT/$STAMP
 DRY=0; SKIP_NOTIFY=0; FORCE=0
+ONLY=
+PATCH_STATUSLINE=0
 
 die() { echo "오류: $*" >&2; exit 2; }
 say() { echo "$*"; }
@@ -30,10 +33,50 @@ usage() {
   cat <<USAGE
 사용법: sh scripts/hee-herdr-tools.sh <status|install|capture> [옵션]
   status                                저장소와 설치본의 차이 표시 (차이 있으면 종료코드 1)
-  install [--dry-run] [--skip-notify]   저장소 -> 홈 복사 (덮어쓰기 전 백업)
+  install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--patch-statusline]
+    기본은 전체 설치. --only를 지정하면 나열한 항목만 설치 (기존 미선택 항목 유지).
+    mod: $(repo_mods | paste -s -d ' ' -)
+    기타: layout herdr-window notify-helper (usage-bar는 mem-bar의 별칭)
+    system-notify를 선택하면 notify-helper도 설치 (--skip-notify로 제외).
+    --patch-statusline: Claude Code 상태줄에 계정 기록 추가 (기존 스크립트 백업).
   capture [--dry-run] [--force]         홈 -> 저장소 역복사 (저장소가 깨끗해야 함)
 환경변수: HEE_HERDR_TOOLS_HOME (기본 \$HOME)
 USAGE
+}
+
+selected() {
+  [ -z "$ONLY" ] && return 0
+  case ",$ONLY," in
+    *",$1,"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+parse_selection() {
+  remaining=$1
+  case "$remaining" in
+    ""|,*|*,|*,,*) die "--only에는 쉼표로 구분한 항목 이름이 필요합니다" ;;
+  esac
+  available=$(repo_mods | paste -s -d ' ' -)
+  while [ -n "$remaining" ]; do
+    name=${remaining%%,*}
+    case "$name" in
+      usage-bar) name=mem-bar ;;
+      layout|herdr-window|notify-helper) ;;
+      *[!a-z0-9-]*) die "알 수 없는 설치 항목: $name" ;;
+      *)
+        case " $available " in
+          *" $name "*) ;;
+          *) die "알 수 없는 설치 항목: $name" ;;
+        esac
+        ;;
+    esac
+    ONLY=${ONLY:+$ONLY,}$name
+    case "$remaining" in
+      *,*) remaining=${remaining#*,} ;;
+      *) break ;;
+    esac
+  done
 }
 
 # file_differs <src> <dst> : 차이 있으면(또는 dst 없음) 0, 같으면 1
@@ -124,18 +167,19 @@ cmd_status() {
 
 # ---- install ----
 sync_dir() { # sync_dir <src> <dst> <backup-rel>
-  mkdir -p "$2"
   if [ "$DRY" = 1 ]; then
-    out=$(rsync -rlcni --delete $RSYNC_EX "$1/" "$2/" | grep -E '^(>f(c|\+)|\*deleting)' || true)
-    if [ -n "$out" ]; then echo "$out" | sed 's/^/  /'; fi
-    return 0
+    if [ ! -d "$2" ]; then
+      say "  새 mod 설치: $2"
+      return 0
+    fi
+    out=$(rsync -rlcni --delete $RSYNC_EX "$1/" "$2/") || die "설치 미리보기 실패: $2"
+  else
+    mkdir -p "$2" "${BACKUP:?}/$3"
+    out=$(rsync -rlci --delete --backup --backup-dir="${BACKUP:?}/$3" $RSYNC_EX "$1/" "$2/") || die "mod 동기화 실패: $2"
+    # 파일이 들어 있는 백업 폴더는 유지한다.
+    find "${BACKUP:?}" -type d -empty -delete 2>/dev/null || true
   fi
-  mkdir -p "${BACKUP:?}/$3"
-  out=$(rsync -rlci --delete --backup --backup-dir="${BACKUP:?}/$3" $RSYNC_EX "$1/" "$2/" | grep -E '^(>f(c|\+)|\*deleting)' || true)
-  if [ -n "$out" ]; then echo "$out" | sed 's/^/  /'; fi
-  # 비어 있으면 빈 백업 폴더 정리 (비어 있지 않으면 실패하고 유지됨)
-  find "${BACKUP:?}" -type d -empty -delete 2>/dev/null || true
-  return 0
+  printf '%s\n' "$out" | sed -n -E '/^(>f(c|\+)|\*deleting)/s/^/  /p'
 }
 
 ensure_link() { # ensure_link <link> <target>
@@ -152,23 +196,56 @@ cmd_install() {
   command -v rsync >/dev/null || die "rsync가 필요합니다"
   [ -d "$MAIN" ] || die "메인 홈이 없습니다: $MAIN (herdr를 한 번 실행한 뒤 다시 시도)"
   if [ "$DRY" = 1 ]; then say "[dry-run] 실제로는 쓰지 않습니다"; fi
+  patch=$REPO/extensions/statusline-patch/patch-statusline.sh
+  patch_needed=0
+  if [ "$PATCH_STATUSLINE" = 1 ]; then
+    command -v jq >/dev/null || die "상태줄 패치에는 jq가 필요합니다"
+    if [ "$DRY" = 1 ]; then
+      sh "$patch" --dry-run
+    else
+      patch_status=0
+      sh "$patch" --check || patch_status=$?
+      case "$patch_status" in
+        0) ;;
+        1) patch_needed=1 ;;
+        *) exit "$patch_status" ;;
+      esac
+    fi
+  fi
   say "백업 위치(변경 시 생성): $BACKUP"
-  say "mods"
   for m in $(repo_mods); do
-    say " $m"; sync_dir "$REPO/mods/$m" "$MAIN/mods/$m" "main-home/mods/$m"
+    if selected "$m"; then
+      say "mods/$m"
+      sync_dir "$REPO/mods/$m" "$MAIN/mods/$m" "main-home/mods/$m"
+    fi
   done
-  say "layouts (메인)"
-  copy_file "$REPO/layouts/main-window/my-main.json" "$MAIN/layouts/my-main.json" "main-home/layouts/my-main.json"
-  say "herdr-window"
-  copy_file "$REPO/extensions/herdr-window/herdr-window" "$BIN/herdr-window" "bin/herdr-window" 755
-  if [ "$DRY" != 1 ] && [ -f "$BIN/herdr-window" ]; then chmod 755 "$BIN/herdr-window"; fi
+  if selected layout; then
+    say "layouts (메인)"
+    copy_file "$REPO/layouts/main-window/my-main.json" "$MAIN/layouts/my-main.json" "main-home/layouts/my-main.json"
+  fi
+  if selected herdr-window; then
+    say "herdr-window"
+    copy_file "$REPO/extensions/herdr-window/herdr-window" "$BIN/herdr-window" "bin/herdr-window" 755
+    if [ "$DRY" != 1 ]; then chmod 755 "$BIN/herdr-window"; fi
+  fi
   if [ -d "$HOME2" ]; then
     say "두 번째 홈"
-    copy_file "$REPO/layouts/second-window/my-main.json" "$HOME2/layouts/my-main.json" "second-home/layouts/my-main.json"
-    for m in $(second_mods); do ensure_link "$HOME2/mods/$m" "$MAIN/mods/$m"; done
+    if selected layout; then
+      copy_file "$REPO/layouts/second-window/my-main.json" "$HOME2/layouts/my-main.json" "second-home/layouts/my-main.json"
+    fi
+    for m in $(second_mods); do
+      if selected "$m"; then ensure_link "$HOME2/mods/$m" "$MAIN/mods/$m"; fi
+    done
   else
     say "두 번째 홈 없음: 건너뜀"
   fi
+  if selected system-notify || selected notify-helper; then install_notify; fi
+  if [ "$patch_needed" = 1 ]; then sh "$patch"; fi
+  if [ -d "$BACKUP" ]; then say "백업 생성됨: $BACKUP"; else say "백업할 변경 없음"; fi
+  say "완료. herdr를 재시작하면 반영됩니다."
+}
+
+install_notify() {
   if [ "$SKIP_NOTIFY" = 1 ]; then
     say "notify: 건너뜀 (--skip-notify)"
   elif [ "$DRY" = 1 ]; then
@@ -184,8 +261,6 @@ cmd_install() {
     cp "$REPO/extensions/notify-helper/src/main.swift" "$NOTIFY/src/main.swift"
     say "  설치: $NOTIFY/herdr-notify.app"
   fi
-  if [ -d "$BACKUP" ]; then say "백업 생성됨: $BACKUP"; else say "백업할 변경 없음"; fi
-  say "완료. herdr를 재시작하면 반영됩니다."
 }
 
 # ---- capture ----
@@ -229,14 +304,25 @@ cmd_capture() {
 # ---- main ----
 [ $# -ge 1 ] || { usage; exit 2; }
 SUB=$1; shift
-for a in "$@"; do
-  case "$a" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --dry-run) DRY=1 ;;
     --skip-notify) SKIP_NOTIFY=1 ;;
     --force) FORCE=1 ;;
+    --only)
+      [ "$SUB" = install ] || die "--only는 install에서 사용할 수 있습니다"
+      [ "$#" -ge 2 ] && [ -z "$ONLY" ] || die "--only 이름[,이름...]을 한 번 지정하세요"
+      parse_selection "$2"
+      shift
+      ;;
+    --patch-statusline)
+      [ "$SUB" = install ] || die "--patch-statusline은 install에서 사용할 수 있습니다"
+      PATCH_STATUSLINE=1
+      ;;
     -h|--help) usage; exit 0 ;;
-    *) die "알 수 없는 옵션: $a" ;;
+    *) die "알 수 없는 옵션: $1" ;;
   esac
+  shift
 done
 case "$SUB" in
   status) cmd_status ;;
