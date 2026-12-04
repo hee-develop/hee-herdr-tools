@@ -24,39 +24,41 @@ test("tabProgram: 에이전트 pane 우선, 없으면 첫 pane, pane 없으면 u
 
 test("tabLabel: 이름 없는 탭은 에이전트 제목(앞 기호 제거)", () => {
   const ps = [pane({ program: prog(), title: "✳ Fix login bug" })];
-  assert.equal(tabLabel(tab({ name: "tb1" }), ps), "Fix login bug");
-  assert.equal(tabLabel(tab({ name: "3" }), ps), "Fix login bug");
+  assert.equal(tabLabel(tab({ name: "1" }), ps), "Fix login bug");
+  assert.equal(tabLabel(tab({ name: "1" }), [pane({ program: prog(), title: "[ ! ] Fix login" })]), "Fix login");
+  assert.equal(tabLabel(tab({ name: "1" }), [pane({ program: prog(), title: "[draft] notes" })]), "[draft] notes");
 });
 
-test("tabLabel: named 탭은 탭 이름 그대로", () => {
+test("tabLabel: 직접 붙인 이름은 그대로, 프로그램 이름 그대로인 에이전트 탭은 제목을 따라간다", () => {
   const ps = [pane({ program: prog(), title: "Fix login bug" })];
   assert.equal(tabLabel(tab({ name: "docs", named: true }), ps), "docs");
-  // named 이고 이름이 tb<번호> 모양이면 프로그램 이름으로 대체
-  assert.equal(tabLabel(tab({ name: "tb7", named: true }), ps), "Claude Code");
+  assert.equal(tabLabel(tab({ name: "Claude Code", named: true }), ps), "Fix login bug");
+  // 에이전트가 아닌 쉘 탭은 Herdr 이름이어도 제목을 따라가지 않는다
+  const sh = [pane({ program: shell, title: "building", focused: true })];
+  assert.equal(tabLabel(tab({ name: "zsh", named: true }), sh), "zsh");
+  // 제목이 없으면 이름 그대로
+  assert.equal(tabLabel(tab({ name: "Claude Code", named: true }), [pane({ program: prog(), title: "" })]), "Claude Code");
 });
 
-test("tabLabel: 경로형·user@host·프로그램명 제목은 건너뛰고 자동 이름은 프로그램 이름으로", () => {
-  for (const title of ["C:\\Users\\hee", "hee@mac:~/proj", "Claude Code", "claude", "", "✳ "]) {
+test("tabLabel: 경로형·user@host·프로그램명·터미널 id 제목은 건너뛰고 자동 이름은 프로그램 이름으로", () => {
+  for (const title of ["C:\\Users\\hee", "hee@mac:~/proj", "~/proj", "/usr/bin", "✳ ~/proj", "Claude Code", "claude", "t1", "", "✳ "]) {
     const ps = [pane({ program: prog(), title })];
-    assert.equal(tabLabel(tab({ name: "tb2" }), ps), "Claude Code", JSON.stringify(title));
+    assert.equal(tabLabel(tab({ name: "2" }), ps), "Claude Code", JSON.stringify(title));
   }
   // 쉘 pane: 포커스된 pane이 lead
   const sh = [pane({ program: shell, title: "hee@mac: ~", focused: true })];
-  assert.equal(tabLabel(tab({ name: "tb1" }), sh), "zsh");
-  // 현재 동작 고정: clean()이 앞쪽 "~/"를 먼저 지우므로 "~/proj"는 "proj"로 쓰인다
-  assert.equal(tabLabel(tab({ name: "tb1" }), [pane({ program: prog(), title: "~/proj" })]), "proj");
+  assert.equal(tabLabel(tab({ name: "1" }), sh), "zsh");
 });
 
-test("tabLabel: pane이 없으면 tb<번호>는 Terminal, 아니면 탭 이름", () => {
-  assert.equal(tabLabel(tab({ name: "tb4" }), []), "Terminal");
-  assert.equal(tabLabel(tab({ name: "5" }), []), "5");
+test("tabLabel: pane이 없으면 이름 없는 탭은 Terminal, 직접 붙인 이름은 그대로", () => {
+  assert.equal(tabLabel(tab({ name: "4" }), []), "Terminal");
   assert.equal(tabLabel(tab({ name: "dev", named: true }), []), "dev");
 });
 
 test("tabLabel: 포커스 없는 쉘 pane은 lead가 아니라 제목이 무시된다", () => {
   const ps = [pane({ program: shell, title: "building", focused: false })];
-  assert.equal(tabLabel(tab({ name: "tb1" }), ps), "zsh");
-  assert.equal(tabLabel(tab({ name: "tb1" }), [pane({ program: shell, title: "building", focused: true })]), "building");
+  assert.equal(tabLabel(tab({ name: "1" }), ps), "zsh");
+  assert.equal(tabLabel(tab({ name: "1" }), [pane({ program: shell, title: "building", focused: true })]), "building");
 });
 
 test("tabText: 줌 표시", () => {

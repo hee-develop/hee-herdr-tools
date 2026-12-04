@@ -15,15 +15,23 @@ export function tabProgram(tab, ps) {
   return ps.find((p) => p.tab === tab.id && p.program?.agent)?.program ?? ps.find((p) => p.tab === tab.id)?.program;
 }
 
-// 탭 이름: 이름 없는 탭은 에이전트가 보고한 제목(Claude Code의 세션 이름)을 보여 준다.
-// 경로·user@host·프로그램 이름 같은 제목은 건너뛰고, 직접 이름 붙인 탭은 그대로 둔다.
-// 자동 이름(tb<번호>)은 프로그램 이름(없으면 "Terminal")으로 바꾼다.
+// 맨 앞 상태 기호를 지우되 여는 괄호·따옴표는 남긴다. "[ ! ] " 접두도 지운다.
+const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
+
+// 탭 이름: Herdr가 이름을 붙인 탭(이름 없음, 또는 이름이 프로그램 이름 그대로인 에이전트 탭)은
+// 에이전트가 보고한 제목(Claude Code의 세션 이름)을 따라간다. 직접 붙인 이름은 그대로 둔다.
+// 경로·user@host·프로그램 이름·터미널 id 같은 제목은 건너뛴다. 이름 없는 탭의 기본은 프로그램 이름(없으면 "Terminal").
 export function tabLabel(tab, ps) {
   const program = tabProgram(tab, ps);
-  const lead = ps.find((p) => p.tab === tab.id && p.program?.agent) ?? ps.find((p) => p.tab === tab.id && p.focused);
-  const live = (lead?.title ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-  const telling = live && live !== lead?.program?.name && live.toLowerCase() !== lead?.program?.key && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@");
-  return !tab.named && telling ? live : /^tb\d+$/.test(tab.name) ? program?.name ?? "Terminal" : tab.name;
+  const agent = ps.find((p) => p.tab === tab.id && p.program?.agent);
+  const lead = agent ?? ps.find((p) => p.tab === tab.id && p.focused);
+  const base = tab.named ? tab.name : program?.name ?? "Terminal";
+  const live = clean(lead?.title);
+  // clean()은 경로 앞의 ~ 나 /를 지우므로, 경로 판별은 상태 기호만 뺀 제목으로 한다.
+  const path = /^[~/]|^[A-Za-z]:\\/.test((lead?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== lead?.terminal && live !== lead?.program?.name && live.toLowerCase() !== lead?.program?.key && !path && !live.includes("@");
+  const follows = !tab.named || (Boolean(agent) && tab.name === agent.program.name);
+  return follows && telling ? live : base;
 }
 
 // 줌된 탭은 이름 뒤에 " Z".

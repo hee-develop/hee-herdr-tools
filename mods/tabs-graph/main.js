@@ -13,7 +13,8 @@ export default class Tabs extends View {
     // 탭 목록 가로 스크롤 상태(레이아웃 px). widths: 탭 id → 폭, viewport: 탭 영역 폭.
     this.x = 0; this.widths = {}; this.viewport = 0;
     this.follow = true; this.hover = false; this.drag = null;
-    this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}");
+    try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
+    if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
   }
 
   // The side panel is remembered per space: switching shows that space's choice
