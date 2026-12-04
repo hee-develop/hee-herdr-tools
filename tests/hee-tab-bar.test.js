@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/hee-tab-bar/logic.js";
+import { find, tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/hee-tab-bar/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: "i.svg", tint: true, tile: null, color: null, shell: false, agent: true, ...o });
 const shell = prog({ key: "shell", name: "zsh", agent: false, shell: true, icon: "sh.svg" });
@@ -61,10 +61,6 @@ test("tabLabel: 포커스 없는 쉘 pane은 lead가 아니라 제목이 무시�
   assert.equal(tabLabel(tab({ name: "1" }), [pane({ program: shell, title: "building", focused: true })]), "building");
 });
 
-test("tabText: 줌 표시", () => {
-  assert.equal(tabText(tab({ zoomed: true }), "x"), "x Z");
-  assert.equal(tabText(tab(), "x"), "x");
-});
 
 test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 10", () => {
   const root = { traffic_lights: [76, 12], children: [{ id: "sidebar", size: { px: 100 } }] };
