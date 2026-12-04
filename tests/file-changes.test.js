@@ -5,7 +5,7 @@ import {
   menuTarget, requestItems, discardArgs, discardNote,
   displayColumns, rowHeight, charWidth, gutterChars, gutterWidth, diffMinWidth, scanDelays, scanReusable, refreshDue, hasTracked,
   MAX_LISTED, itemsOf, isNewFile, confirmHeight, dialogWidth, confirmModel, menuLabel,
-} from "../mods/git-changes/logic.js";
+} from "../mods/file-changes/logic.js";
 
 const mk = (...paths) => paths.map((path) => ({ path, status: "M", fresh: false }));
 const files = mk("a", "b", "c", "d", "e");

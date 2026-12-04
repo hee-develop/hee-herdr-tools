@@ -1,5 +1,5 @@
 // Modified from Herdr's bundled `tabs` mod (Apache License 2.0); see NOTICE.
-// tabs-graph의 순수 로직: 탭 이름·아이콘 프로그램 결정, 신호등 여백 계산. herdr·gpui 의존 없음.
+// hee-tab-bar의 순수 로직: 탭 이름·아이콘 프로그램 결정, 신호등 여백 계산. herdr·gpui 의존 없음.
 
 export function find(node, id) {
   if (node?.id === id) return node;

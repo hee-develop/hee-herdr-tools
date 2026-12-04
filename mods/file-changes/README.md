@@ -1,4 +1,4 @@
-# git-changes
+# file-changes
 
 Git 변경 파일 목록과 diff를 보여 주고, 커밋과 Discard를 할 수 있는 패널입니다.
 
@@ -29,9 +29,9 @@ herdr 내장 `changes` mod(0.1.20)를 복제해 수정한 파생물입니다(Apa
 
 ## 레이아웃에 직접 넣기(`bare`)
 
-옆 패널이 아니라 레이아웃 블록으로 넣을 때는 `"content": { "mod": "git-changes", "props": { "bare": true } }`로 씁니다. 테두리, 둥근 모서리, 배경을 없애 레이아웃 바탕이 비치고, 헤더는 32pt이며 아래 선이 없습니다. 이 `bare`는 패널 모드에서만 뜻이 있고, `props.mode`가 있는 메뉴·확인 창에는 영향이 없습니다.
+옆 패널이 아니라 레이아웃 블록으로 넣을 때는 `"content": { "mod": "file-changes", "props": { "bare": true } }`로 씁니다. 테두리, 둥근 모서리, 배경을 없애 레이아웃 바탕이 비치고, 헤더는 32pt이며 아래 선이 없습니다. 이 `bare`는 패널 모드에서만 뜻이 있고, `props.mode`가 있는 메뉴·확인 창에는 영향이 없습니다.
 
 ## 의존
 
 - `git` 명령이 필요합니다.
-- 옆 패널 레이아웃(`layouts/*/my-main.json`의 `panel-body` 스택)에 들어가 있어야 하고, 탭 바의 `Changes` 버튼은 `mods/tabs-graph`가 그립니다.
+- 옆 패널 레이아웃(`layouts/*/my-main.json`의 `panel-body` 스택)에 들어가 있어야 하고, 탭 바의 `Changes` 버튼은 `mods/hee-tab-bar`가 그립니다.

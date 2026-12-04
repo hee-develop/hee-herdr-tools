@@ -1,13 +1,13 @@
-// Ported from rabeeh-ta/herdr-git-graph tests/graph.test.mjs (MIT) and adapted to git-graph-branch:
+// Ported from rabeeh-ta/herdr-git-graph tests/graph.test.mjs (MIT) and adapted to git-graph:
 // copy-message tests dropped (the clone has no copy-message.js), menu expectations include
-// "Show only this branch". Run with: node --test tests/git-graph-branch*.test.js
+// "Show only this branch". Run with: node --test tests/git-graph*.test.js
 // Tests the mod's git logic against real throwaway repos (a bare "remote"
 // included): parsing, labels and where they sit, lanes, menus, validation,
 // and every action the menus run. Run: node tests/graph.test.mjs
-import * as G from "../mods/git-graph-branch/git.js";
-import { layoutLanes } from "../mods/git-graph-branch/lanes.js";
-import * as R from "../mods/git-graph-branch/repos.js";
-import { executeAction } from "../mods/git-graph-branch/execute.js";
+import * as G from "../mods/git-graph/git.js";
+import { layoutLanes } from "../mods/git-graph/lanes.js";
+import * as R from "../mods/git-graph/repos.js";
+import { executeAction } from "../mods/git-graph/execute.js";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync, symlinkSync, unlinkSync } from "node:fs";

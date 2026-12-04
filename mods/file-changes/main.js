@@ -251,7 +251,7 @@ export default class Changes extends View {
     const r = menuTarget(this.files, this.selected, this.anchor, file);
     this.selected = r.selected; this.anchor = r.anchor;
     if (r.changed) cx.notify();
-    openOverlay({ mod: "git-changes", kind: "popup", width: 160, height: 60, props: { mode: "menu", items: r.items } });
+    openOverlay({ mod: "file-changes", kind: "popup", width: 160, height: 60, props: { mode: "menu", items: r.items } });
   }
 
   commit(cx) {

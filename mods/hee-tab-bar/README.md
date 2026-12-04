@@ -1,4 +1,4 @@
-# tabs-graph
+# hee-tab-bar
 
 탭 바입니다. 에이전트가 보고하는 터미널 제목을 탭 이름으로 보여 주고, 옆 패널 버튼과 창 버튼을 함께 그립니다.
 
@@ -25,4 +25,4 @@ herdr 내장 `tabs` mod(0.1.20)를 복제해 수정한 파생물입니다(Apache
 ## 의존
 
 - 레이아웃의 `panel`, `panel-body`, `sidebar` 블록 id를 읽고 `layout.show`/`layout.select`로 옆 패널을 조작합니다.
-- 아이콘은 herdr 내장 mod(`files`, `changes`, `pane`, `workspace-chrome`, `menu`, `new-menu`)와 이 저장소 `git-graph-branch` mod의 `icons/graph.svg`를 씁니다. `Git` 버튼 아이콘 경로는 `mods/git-graph-branch/icons/graph.svg`입니다.
+- 아이콘은 herdr 내장 mod(`files`, `changes`, `pane`, `workspace-chrome`, `menu`, `new-menu`)와 이 저장소 `git-graph` mod의 `icons/graph.svg`를 씁니다. `Git` 버튼 아이콘 경로는 `mods/git-graph/icons/graph.svg`입니다.

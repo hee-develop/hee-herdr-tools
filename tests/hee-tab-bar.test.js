@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/tabs-graph/logic.js";
+import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/hee-tab-bar/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: "i.svg", tint: true, tile: null, color: null, shell: false, agent: true, ...o });
 const shell = prog({ key: "shell", name: "zsh", agent: false, shell: true, icon: "sh.svg" });

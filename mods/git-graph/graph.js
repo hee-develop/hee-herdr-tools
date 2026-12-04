@@ -378,7 +378,7 @@ export class Graph {
       const web = webUrl((remotes.find((x) => x.name === "origin") ?? remotes[0])?.url ?? "");
       const ctx = { root: r.path, on, current: st?.detached ? null : st?.branch ?? null, head: st?.head ?? null, branches: [], remotes: remotes.map((x) => x.name) };
       const target = { kind: "repo", path: r.path, status: st, agents: installed, web };
-      openOverlay({ mod: "git-graph-branch", kind: "popup", at: "pointer", width: 268, height: menuHeight(menuFor(target, ctx)), props: { role: "menu", target, ctx } });
+      openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(menuFor(target, ctx)), props: { role: "menu", target, ctx } });
       // Ask again in the background, so a newly installed agent shows next time.
       knownAgents({ on }).then((a) => this.agents.set(where, a)).catch(() => {});
     });
@@ -579,7 +579,7 @@ export class Graph {
       : hit && hit.part.kind !== "head" ? { kind: hit.part.kind, name: hit.part.name, commit: brief(commit) }
       : { kind: "commit", commit: brief(commit) };
     const items = menuFor(target, this.ctx);
-    openOverlay({ mod: "git-graph-branch", kind: "popup", at: "pointer", width: 268, height: menuHeight(items), props: { role: "menu", target, ctx: this.ctx } });
+    openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 268, height: menuHeight(items), props: { role: "menu", target, ctx: this.ctx } });
   }
 
   pick(commit, cx) {
@@ -739,7 +739,7 @@ export class Graph {
   }
 
   openSettings() {
-    openOverlay({ mod: "git-graph-branch", kind: "popup", at: "pointer", width: 260, height: settingsHeight(), props: { role: "settings" } });
+    openOverlay({ mod: "git-graph", kind: "popup", at: "pointer", width: 260, height: settingsHeight(), props: { role: "settings" } });
   }
 
   // Manygit's repository pane: grouped by folder, each row its branch, uncommitted

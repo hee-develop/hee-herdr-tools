@@ -1,6 +1,6 @@
 hee-herdr-tools - third-party notices
 
-1. mods/hee-agent-list, mods/git-changes, mods/hee-space-list, mods/tabs-graph
+1. mods/hee-agent-list, mods/file-changes, mods/hee-space-list, mods/hee-tab-bar
    Derived from mods bundled with Herdr (agents, changes, spaces, tabs;
    Herdr 0.1.14-0.1.15), licensed under the Apache License, Version 2.0.
    A copy of that license: LICENSES/Apache-2.0-Herdr.txt
@@ -9,19 +9,19 @@ hee-herdr-tools - third-party notices
    grouping in Spaces, live terminal titles in the tab bar, and moving pure
    logic into logic.js for testing. These derived files remain under the
    Apache License 2.0.
-   mods/git-changes/menu.js (the Discard menu) is new code written for git-changes.
+   mods/file-changes/menu.js (the Discard menu) is new code written for file-changes.
 
-2. mods/git-graph-branch
+2. mods/git-graph
    Copied and modified from rabeeh-ta/herdr-git-graph (MIT License)
    https://github.com/rabeeh-ta/herdr-git-graph
-   Original license text: mods/git-graph-branch/LICENSE
+   Original license text: mods/git-graph/LICENSE
    Changes: branch multi-select ("Branches" segment), "Show only this branch",
-   update check disabled. Some tests in tests/git-graph-branch*.test.js are
+   update check disabled. Some tests in tests/git-graph*.test.js are
    ported from the original repository's tests.
 
-3. mods/git-graph-branch/icons
+3. mods/git-graph/icons
    Most icons are drawn after Lucide (https://lucide.dev), ISC License.
-   See mods/git-graph-branch/icons/LICENSE-lucide.txt.
+   See mods/git-graph/icons/LICENSE-lucide.txt.
 
 4. Herdr
    Herdr itself is not included in this repository. The herdr-notify app

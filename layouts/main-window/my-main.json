@@ -294,7 +294,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "tabs-graph"
+            "mod": "hee-tab-bar"
           }
         },
         {
@@ -384,7 +384,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "git-changes",
+                            "mod": "file-changes",
                             "props": {
                               "bare": true
                             }
@@ -394,7 +394,7 @@
                           "id": "graph",
                           "type": "block",
                           "content": {
-                            "mod": "git-graph-branch"
+                            "mod": "git-graph"
                           }
                         }
                       ]
