@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MESSAGE, snapshot, detectTransitions, notifyArgs } from "../mods/system-notify/logic.js";
+import { MESSAGE, snapshot, detectTransitions, notifyArgs, notifyId, clearArgs, initialState } from "../mods/system-notify/logic.js";
 
 const ag = (o = {}) => ({
   address: "t1", pane: "p1", space: "s1", space_name: "herdr", tab: "tb1", tab_index: 0, tab_name: "main",
@@ -74,4 +74,48 @@ test("notifyArgs: 이름·제목 폴백", () => {
   assert.equal(a[5], "t1"); // 제목이 비면 address
   const b = notifyArgs(ag({ status: "done", program: undefined, app: null }), "x");
   assert.equal(b[1], `agent · ${MESSAGE.done}`);
+});
+
+test("toClear: done -> idle, blocked -> working은 지운다", () => {
+  const prev = snapshot([ag({ status: "done" }), ag({ address: "t2", status: "blocked" })]);
+  const list = [ag({ status: "idle" }), ag({ address: "t2", status: "working" })];
+  const r = detectTransitions(prev, list, false);
+  assert.deepEqual(r.toClear, ["t1", "t2"]);
+  assert.deepEqual(r.toNotify, []);
+});
+
+test("toClear: 사라진 blocked/done 에이전트는 지우고, 원래 idle이던 것은 대상이 아니다", () => {
+  const prev = snapshot([ag({ status: "done" }), ag({ address: "t2", status: "idle" }), ag({ address: "t3", status: "working" })]);
+  assert.deepEqual(detectTransitions(prev, [], false).toClear, ["t1"]);
+});
+
+test("toClear: blocked <-> done은 지우기가 아니라 새 알림이다", () => {
+  const r = detectTransitions(snapshot([ag({ status: "blocked" })]), [ag({ status: "done" })], false);
+  assert.deepEqual(r.toClear, []);
+  assert.equal(r.toNotify.length, 1);
+  const r2 = detectTransitions(snapshot([ag({ status: "done" })]), [ag({ status: "blocked" })], false);
+  assert.deepEqual(r2.toClear, []);
+  assert.equal(r2.toNotify.length, 1);
+});
+
+test("toClear: 창이 활성이어도 계산된다; 상태가 그대로면 지우지 않는다", () => {
+  const prev = snapshot([ag({ status: "done" })]);
+  assert.deepEqual(detectTransitions(prev, [ag({ status: "idle" })], true).toClear, ["t1"]);
+  assert.deepEqual(detectTransitions(prev, [ag({ status: "done" })], true).toClear, []);
+});
+
+test("notifyId / clearArgs", () => {
+  assert.equal(notifyId("t1"), "herdr-t1");
+  assert.deepEqual(clearArgs(["t1", "t2"]), ["--remove", "herdr-t1,herdr-t2"]);
+  assert.deepEqual(clearArgs(["t1"]), ["--remove", "herdr-t1"]);
+});
+
+test("initialState: blocked/done는 추적, 그 외는 남은 알림 정리 대상", () => {
+  const list = [ag({ status: "blocked" }), ag({ address: "t2", status: "done" }), ag({ address: "t3", status: "idle" }), ag({ address: "t4", status: "working" })];
+  const r = initialState(list);
+  assert.deepEqual([...r.tracked], ["t1", "t2"]);
+  assert.deepEqual(r.stale, ["t3", "t4"]);
+  const e = initialState([]);
+  assert.equal(e.tracked.size, 0);
+  assert.deepEqual(e.stale, []);
 });
