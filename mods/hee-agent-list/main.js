@@ -1,10 +1,9 @@
 // Modified from Herdr's bundled `agents` mod (Apache License 2.0); see NOTICE.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
-// A viewed done agent stays in Done until left.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { find, sidebarNarrow, leadPanes, kidStatus, duration, trackChanges, nextHeld, rankOf as rankWith, buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels, machineOf, rowName, groupAgents, pendingPinsAfter } from "./logic.js";
+import { find, sidebarNarrow, leadPanes, kidStatus, duration, trackChanges, parseChanged, parsePins, buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels, machineOf, rowName, groupAgents, pendingPinsAfter } from "./logic.js";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 
 // The sidebar's rail goes by its width (see logic.js sidebarNarrow).
@@ -39,8 +38,8 @@ export default class Agents extends View {
     if (props()?.sortMenu) return;
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
-    this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
-    this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
+    this.changed = parseChanged(localStorage.getItem("changed"));
+    this.pendingPins = parsePins(localStorage.getItem("pins"));
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
     cx.timer.every(30000, (cx) => cx.notify());
@@ -70,15 +69,6 @@ export default class Agents extends View {
 
   since(a) {
     return this.changed[a.address]?.at ?? 0;
-  }
-
-  // Looking at a done agent makes it idle; it stays with Done until you leave it.
-  hold(list) {
-    this.held = nextHeld(this.held, list);
-  }
-
-  rank(a) {
-    return rankWith(a, this.held);
   }
 
   sortMenu(t) {
@@ -165,14 +155,13 @@ export default class Agents extends View {
     const shown = focused()?.agent;
     const now = Date.now();
     this.track(list, now);
-    this.hold(list);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = collapsed ? new Set() : nestedAddresses(list, all);
     list = list.filter((a) => a.pinned || !nested.has(a.address));
     const tabCounts = countByTab(list);
     const byPriority = sort.id === "priority";
-    const urgency = urgencyMap(list, all, this.listed, this.held);
+    const urgency = urgencyMap(list, all, this.listed);
     if (byPriority) list = sortByPriority(list, urgency, (a) => this.since(a));
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
@@ -229,13 +218,16 @@ export default class Agents extends View {
         return h_flex()
           .id(`ag-${a.address}`)
           .h(26)
-          .px(8)
+          .mx(6)
+          .px(2)
+          .rounded(6)
           .flex_none()
           .items_center()
           .gap(4)
+          .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
-          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
+          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
       const when = this.since(a);

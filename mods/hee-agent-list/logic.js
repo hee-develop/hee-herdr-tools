@@ -14,7 +14,11 @@ export function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 export const sidebarNarrow = (root) => (find(root, "sidebar")?.size?.px ?? Infinity) < 160;
 
-export const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+// Drops what an agent puts before its title: a status glyph or spinner and the separator
+// after it ("✦  Working", "⠋ - Thinking"), and Codex's blinking "[ ! ] " / "[ . ] " mark.
+// Stops at an opening bracket or quote, so a title that starts with one ("[web] login") keeps it,
+// and at an emoji ("🔴 login", "❤️ deploy"), except for known status marks.
+export const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
 
 export function leadPanes(all) {
   const leads = new Map();
@@ -31,7 +35,9 @@ export function leadPanes(all) {
 export function title(tab, l) {
   const prog = l?.program?.name;
   const live = clean(l?.title);
-  const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
+  // clean() would strip a path's leading ~ or /: test the title with only its status glyph gone.
+  const path = /^[~/]|^[A-Za-z]:\\/.test((l?.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== (l?.terminal ?? l?.address) && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
   return (tab.name === prog || !tab.named) && telling ? live : tab.name;
 }
 
@@ -41,9 +47,11 @@ export const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
+// A kept sub-agent (one with a pane) is in agents() too: it keeps its own status, done included.
 // `listed`: Map address -> status of agents().
 export const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? k.status;
+  if (listed.has(k.address)) return listed.get(k.address);
+  const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 
@@ -74,21 +82,7 @@ export function trackChanges(changed, list, now) {
   return { changed: next, dirty: true };
 }
 
-// Looking at a done agent makes it idle; it stays with Done until you leave
-// it rather than drop away under you. Any other change moves it at once.
-// `held`: { address, rank } | null | undefined. Returns the next held.
-export function nextHeld(held, list) {
-  const cur = list.find((a) => a.focused);
-  const same = cur && cur.address === held?.address;
-  // Arriving, or any change but done turning idle, sets what it was.
-  if (!same || cur.status !== "idle") return cur ? { address: cur.address, rank: RANK[cur.status] ?? 0 } : null;
-  return held;
-}
-
-export function rankOf(a, held) {
-  const sawDone = a.address === held?.address && held.rank === RANK.done && a.status === "idle";
-  return sawDone ? RANK.done : RANK[a.status] ?? 0;
-}
+export const rankOf = (a) => RANK[a.status] ?? 0;
 
 // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
 // `all`: terminals().
@@ -115,8 +109,25 @@ export function countByTab(list) {
 }
 
 // address -> the most urgent rank among the agent itself and its sub-agents.
-export function urgencyMap(list, all, listed, held) {
-  return new Map(list.map((a) => [a.address, Math.max(rankOf(a, held), ...buildTree(all, a.address).map((s) => RANK[kidStatus(s.t, listed)] ?? 0))]));
+// A helper's done is its own row's news: it doesn't pull a working parent out of Working.
+export function urgencyMap(list, all, listed) {
+  const kidRank = (k) => { const s = kidStatus(k, listed); return RANK[s === "done" ? "idle" : s] ?? 0; };
+  return new Map(list.map((a) => [a.address, Math.max(rankOf(a), ...buildTree(all, a.address).map((s) => kidRank(s.t)))]));
+}
+
+// Saved state may be damaged: fall back to empty rather than fail the whole list.
+export function parseChanged(raw) {
+  try {
+    const v = JSON.parse(raw ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+export function parsePins(raw) {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
 }
 
 // Priority view order: urgency, then most recently changed, then newest.

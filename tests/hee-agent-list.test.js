@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  find, sidebarNarrow, clean, leadPanes, title, kidStatus, duration, trackChanges, nextHeld, rankOf,
+  find, sidebarNarrow, clean, leadPanes, title, kidStatus, duration, trackChanges, rankOf, parseChanged, parsePins,
   buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels,
   machineOf, rowName, groupAgents, pendingPinsAfter, RANK,
 } from "../mods/hee-agent-list/logic.js";
@@ -26,6 +26,12 @@ test("clean: 앞쪽 기호 제거", () => {
   assert.equal(clean("  hi "), "hi");
   assert.equal(clean(undefined), "");
   assert.equal(clean("***"), "");
+  assert.equal(clean("⠋ - Thinking"), "Thinking");
+  assert.equal(clean("[ ! ] Codex task"), "Codex task");
+  assert.equal(clean("[web] login"), "[web] login"); // 여는 괄호에서 멈춘다
+  assert.equal(clean("🔴 login"), "🔴 login"); // 이모지는 유지
+  assert.equal(clean("❤️ deploy"), "❤️ deploy");
+  assert.equal(clean("✋ waiting"), "waiting"); // 알려진 상태 표시는 제거
 });
 
 test("title: 이름 없는 탭은 실시간 제목, 이름 붙인 탭은 탭 이름", () => {
@@ -41,10 +47,10 @@ test("title: 경로·user@host·프로그램명 제목은 건너뜀", () => {
   for (const t of ["C:\\Users\\x", "hee@mac: ~", "Claude Code", "claude", "", "***"]) {
     assert.equal(title(tab, { title: t, program: prog() }), "1", `제목 ${JSON.stringify(t)}`);
   }
-  // 현재 동작 고정: clean()이 앞쪽 기호를 먼저 지우므로 "~/proj"·"/usr/x"는 경로 검사에 걸리지 않고
-  // 선행 기호가 빠진 채("proj", "usr/x") 제목으로 쓰인다.
-  assert.equal(title(tab, { title: "~/proj", program: prog() }), "proj");
-  assert.equal(title(tab, { title: "/usr/x", program: prog() }), "usr/x");
+  // 경로는 상태 기호가 붙어 있어도 건너뛴다
+  for (const t of ["~/proj", "/usr/x", "✳ ~/proj", "⠋ /usr/x"]) assert.equal(title(tab, { title: t, program: prog() }), "1", `제목 ${JSON.stringify(t)}`);
+  // 터미널 주소와 같은 제목도 건너뛴다
+  assert.equal(title(tab, { title: "t7", terminal: "t7", program: prog() }), "1");
   assert.equal(title(tab, undefined), "1");
 });
 
@@ -74,7 +80,8 @@ test("kidStatus: error는 blocked, done은 idle, 목록에 있으면 목록 값"
   assert.equal(kidStatus({ address: "b", status: "error" }, listed), "blocked");
   assert.equal(kidStatus({ address: "b", status: "done" }, listed), "idle");
   assert.equal(kidStatus({ address: "b", status: "working" }, listed), "working");
-  assert.equal(kidStatus({ address: "c", status: "x" }, new Map([["c", "error"]])), "blocked");
+  // 창이 있는 하위 에이전트는 목록의 자기 상태를 그대로 쓴다(done 포함)
+  assert.equal(kidStatus({ address: "c", status: "x" }, new Map([["c", "done"]])), "done");
 });
 
 test("duration: 경계값", () => {
@@ -115,22 +122,17 @@ test("trackChanges: 변화 없음 / 신규 / done=idle / 30일 지난 사라진 
   assert.equal("gone_old" in noPrune.changed, true);
 });
 
-test("nextHeld / rankOf: 본 done은 떠날 때까지 Done에 머문다", () => {
-  let held = nextHeld(undefined, [agent({ status: "done", focused: true })]);
-  assert.deepEqual(held, { address: "t1", rank: RANK.done });
-  // 보는 순간 idle이 되어도 hold 유지
-  const seen = [agent({ status: "idle", focused: true })];
-  held = nextHeld(held, seen);
-  assert.deepEqual(held, { address: "t1", rank: RANK.done });
-  assert.equal(rankOf(seen[0], held), RANK.done);
-  // 다른 상태로 바뀌면 즉시 갱신
-  held = nextHeld(held, [agent({ status: "working", focused: true })]);
-  assert.deepEqual(held, { address: "t1", rank: RANK.working });
-  assert.equal(rankOf(agent({ status: "idle" }), held), RANK.idle);
-  // 포커스 없음
-  assert.equal(nextHeld(held, [agent()]), null);
-  assert.equal(nextHeld(held, []), null);
-  assert.equal(rankOf(agent({ status: "weird" }), null), 0);
+test("rankOf: 보고 있는 done도 idle이면 idle, 모르는 상태는 0", () => {
+  assert.equal(rankOf(agent({ status: "idle", focused: true })), RANK.idle);
+  assert.equal(rankOf(agent({ status: "done" })), RANK.done);
+  assert.equal(rankOf(agent({ status: "weird" })), 0);
+});
+
+test("parseChanged / parsePins: 깨진 저장값은 빈 값으로", () => {
+  assert.deepEqual(parseChanged('{"a":{"s":"idle","at":1}}'), { a: { s: "idle", at: 1 } });
+  for (const raw of [null, undefined, "{oops", "null", "[]", "3", '"x"']) assert.deepEqual(parseChanged(raw), {}, String(raw));
+  assert.deepEqual(parsePins('["a","b"]'), ["a", "b"]);
+  for (const raw of [null, undefined, "[oops", "null", "{}", "3"]) assert.deepEqual(parsePins(raw), [], String(raw));
 });
 
 const terms = [
@@ -157,9 +159,9 @@ test("nestedAddresses / countByTab", () => {
 
 test("urgencyMap: 하위 에이전트의 가장 급한 상태가 부모를 끌어올린다", () => {
   const list = [agent({ status: "idle" })];
-  const u = urgencyMap(list, terms, new Map([["t1", "idle"]]), null);
+  const u = urgencyMap(list, terms, new Map([["t1", "idle"]]));
   assert.equal(u.get("t1"), RANK.blocked); // k2 error -> blocked
-  const u2 = urgencyMap([agent({ address: "z", status: "working" })], [], new Map(), null);
+  const u2 = urgencyMap([agent({ address: "z", status: "working" })], [], new Map());
   assert.equal(u2.get("z"), RANK.working);
 });
 
@@ -262,4 +264,10 @@ test("pendingPinsAfter: 오프라인은 유지, 라벨 반영되면 제거, 새�
   assert.deepEqual(r.pending, ["live2", "live3", "dead", "missing"]);
   assert.deepEqual(r.toPin, ["live2"]);
   assert.deepEqual(pendingPinsAfter([], all, new Set()), { pending: [], toPin: [] });
+});
+
+test("urgencyMap: 보조 에이전트의 done은 일하는 부모를 Working 밖으로 끌지 않는다", () => {
+  const kids = [{ address: "k", parent: "t1", state: "live", status: "done" }];
+  const u = urgencyMap([agent({ status: "working" })], kids, new Map([["k", "done"]]));
+  assert.equal(u.get("t1"), RANK.working);
 });
