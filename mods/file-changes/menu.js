@@ -16,7 +16,7 @@ export function dismissMenu() { closeOverlay(props().overlay); }
 function askDiscard() {
   const items = itemsOf(props());
   dismissMenu();
-  openOverlay({ mod: "git-changes", kind: "dialog", width: dialogWidth(items), height: confirmHeight(items), props: { mode: "confirm", items, overlay: undefined } });
+  openOverlay({ mod: "file-changes", kind: "dialog", width: dialogWidth(items), height: confirmHeight(items), props: { mode: "confirm", items, overlay: undefined } });
 }
 
 function confirmDiscard() {
@@ -48,7 +48,7 @@ export function renderMenu(handle) {
     }
     const button = (id, label, bg, fg, onClick) =>
       h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1().border_color(id === "no" ? t.input : bg).bg(bg).text_color(fg).cursor_pointer().hover((s) => s.opacity(0.88)).on_click(onClick).child(label);
-    return v_flex().id("git-changes-confirm").track_focus(handle).on_key_down(onKey(() => (conflict ? dismissMenu() : confirmDiscard())))
+    return v_flex().id("file-changes-confirm").track_focus(handle).on_key_down(onKey(() => (conflict ? dismissMenu() : confirmDiscard())))
       .size_full().min_h(0).p(18).gap(12).rounded(8).bg(t.popover).text_size(13)
       .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(m.title)).child(div().text_size(11).text_color(t.dim).child("Esc")))
       .child(div().flex_1().min_h(0).overflow_y_scrollbar().text_color(t.muted).child(detail))
@@ -56,7 +56,7 @@ export function renderMenu(handle) {
         .child(button("no", conflict ? "Close" : "Cancel", t.raised, t.foreground, () => dismissMenu()))
         .when(!conflict, (e) => e.child(button("yes", "Discard", t.solid, t.solid_foreground, () => confirmDiscard()))));
   }
-  return v_flex().id("git-changes-menu").track_focus(handle).on_key_down(onKey(() => askDiscard()))
+  return v_flex().id("file-changes-menu").track_focus(handle).on_key_down(onKey(() => askDiscard()))
     .p(6).rounded(8).bg(t.popover).text_size(13)
     .child(h_flex().id("discard").h(28).px(8).items_center().rounded(6).cursor_pointer().text_color(t.foreground).hover((s) => s.bg(t.hover)).on_click(() => askDiscard()).child(menuLabel(itemsOf(p))));
 }

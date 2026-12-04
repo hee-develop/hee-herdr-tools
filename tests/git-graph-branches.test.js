@@ -1,8 +1,8 @@
-// Tests for what git-graph-branch adds over rabeeh-ta/herdr-git-graph: picked branches ("Branches" mode)
-// and the "Show only this branch" menu item. Pure functions from mods/git-graph-branch/git.js.
+// Tests for what git-graph adds over rabeeh-ta/herdr-git-graph: picked branches ("Branches" mode)
+// and the "Show only this branch" menu item. Pure functions from mods/git-graph/git.js.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickedRefs, logArgs, menuFor } from "../mods/git-graph-branch/git.js";
+import { pickedRefs, logArgs, menuFor } from "../mods/git-graph/git.js";
 
 test("pickedRefs keeps only valid refs/heads and refs/remotes names", () => {
   assert.deepEqual(pickedRefs(["refs/heads/main", "refs/remotes/origin/fix", "refs/tags/v1", "main"]), ["refs/heads/main", "refs/remotes/origin/fix"]);

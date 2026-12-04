@@ -18,7 +18,7 @@ Claude Code 세션 안에서 실행해도 그 세션의 환경변수(`CLAUDE_COD
 - `extensions/herdr-window/herdr-window`를 `~/.local/bin/herdr-window`로 복사합니다(실행 권한 755).
 - 두 번째 홈(`~/.config/herdr-app-2`)이 있으면 그 안을 맞춥니다.
   - `layouts/my-main.json`: `layouts/second-window/my-main.json` 복사본
-  - `mods/<name>`: 메인 홈(`~/.config/herdr-app`)의 같은 mod로 향하는 심볼릭 링크. `system-notify`는 제외하고(알림은 메인 창에서만), 메인 홈에 서드파티 `git-graph`가 있으면 그것도 링크합니다.
+  - `mods/<name>`: 메인 홈(`~/.config/herdr-app`)의 같은 mod로 향하는 심볼릭 링크. `system-notify`는 제외합니다(알림은 메인 창에서만).
 - 덮어쓰거나 바꾸기 전의 파일은 `~/.local/state/hee-herdr-tools/backup/<타임스탬프>/`에 백업합니다.
 
 `keys.json`, `settings.json`은 이 저장소가 관리하지 않습니다. 원본을 고치면 두 번째 홈에도 직접 반영해야 합니다.

@@ -27,11 +27,11 @@ export async function loadDiff({ root, on, commit, file }) {
 // A split with no pane to split falls back to a window.
 export function openDiffTarget(target, spec) {
   const viewProps = { role: "diff", ...spec }, name = spec.file.path.split("/").pop();
-  const win = () => openOverlay({ mod: "git-graph-branch", kind: "window", key: "git-graph-branch-diff", width: 980, height: 680, props: viewProps });
+  const win = () => openOverlay({ mod: "git-graph", kind: "window", key: "git-graph-diff", width: 980, height: 680, props: viewProps });
   if (target === "window") return win();
   try {
-    const r = target === "tab" ? run("tab.new", { name, mod: "git-graph-branch", props: viewProps })
-      : run("pane.split", { direction: target === "down" ? "down" : "right", mod: "git-graph-branch", props: viewProps });
+    const r = target === "tab" ? run("tab.new", { name, mod: "git-graph", props: viewProps })
+      : run("pane.split", { direction: target === "down" ? "down" : "right", mod: "git-graph", props: viewProps });
     if (r && typeof r === "object" && r.error) throw new Error(r.error);
   } catch (e) {
     notify({ title: "Couldn't open the diff here", body: `${e?.message ?? e} Opened in a window instead.`, level: "warning" });

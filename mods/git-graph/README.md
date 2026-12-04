@@ -1,4 +1,4 @@
-# git-graph-branch
+# git-graph
 
 Git 커밋 그래프 패널입니다.
 
@@ -13,7 +13,7 @@ Git 커밋 그래프 패널입니다.
 
 ## 원본과 변경점
 
-[rabeeh-ta/herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph)(MIT, 코드 안의 버전 0.3.2)를 복사해 수정한 서드파티 복제본입니다. 원본 라이선스는 이 폴더의 `LICENSE`, 아이콘 일부의 출처는 `icons/LICENSE-lucide.txt`, 전체 고지는 루트의 `NOTICE`에 있습니다.
+[rabeeh-ta/herdr-git-graph](https://github.com/rabeeh-ta/herdr-git-graph)(MIT, 코드 안의 버전 0.3.3)를 복사해 수정한 서드파티 복제본입니다. 원본 라이선스는 이 폴더의 `LICENSE`, 아이콘 일부의 출처는 `icons/LICENSE-lucide.txt`, 전체 고지는 루트의 `NOTICE`에 있습니다.
 
 이 저장소에서 바꾼 부분:
 
@@ -21,9 +21,9 @@ Git 커밋 그래프 패널입니다.
 - 브랜치 메뉴의 `Show only this branch`
 - 업데이트 확인 끄기(`update.js`의 `CHECK = false`: 원본 저장소에 요청을 보내지 않음)
 
-`tests/git-graph-branch*.test.js`의 일부는 원본 저장소의 테스트를 옮긴 것입니다.
+`tests/git-graph*.test.js`의 일부는 원본 저장소의 테스트를 옮긴 것입니다.
 
 ## 의존
 
 - `git` 명령이 필요합니다.
-- `Show in Changes panel`은 옆 패널 스택(`panel-body`)의 `changes` 자식을 선택하므로, `mods/git-changes`가 그 자리에 있는 레이아웃을 전제로 합니다. 메뉴 아이콘은 herdr의 `mods/changes/changes.svg`를 씁니다.
+- `Show in Changes panel`은 옆 패널 스택(`panel-body`)의 `changes` 자식을 선택하므로, `mods/file-changes`가 그 자리에 있는 레이아웃을 전제로 합니다. 메뉴 아이콘은 herdr의 `mods/changes/changes.svg`를 씁니다.

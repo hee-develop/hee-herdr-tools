@@ -43,7 +43,11 @@ export function avatarFill(color, t) {
   return color.startsWith("#") ? color : (MARK[color] ?? t[color]);
 }
 
-export const avatarInitial = (name) => [...name][0]?.toUpperCase() ?? "?";
+// Keep the whole leading emoji in the avatar (skin tones, flags, joined sequences).
+// Newer pictographs may be drawn as emoji without VS16. A trailing selector, modifier
+// or joiner can signal that we matched only part of a glyph.
+export const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+export const avatarInitial = (name) => EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
 
 // 공간별 색 배정. colors: shared("space.colors"). 사라진 space의 색은 버리고,
 // 새 space("~" 제외)에는 가장 덜 쓰인 팔레트 색을 준다. 반환: { kept, changed }.
@@ -100,9 +104,28 @@ export function rebuilt(machine) {
   return machine?.state === "unreachable" && /^a different core answers there \("[^"]+"\)$/.test(machine.why ?? "");
 }
 
-// git 저장소 이름: repo는 공통 .git 경로.
+// git 저장소 이름: repo는 공통 .git 경로. .git이 든 폴더, bare 저장소 자신의 이름,
+// 숨은 bare 저장소(<project>/.bare)를 담은 폴더 순으로 이름을 정한다.
 export function repoName(repo) {
-  return repo.endsWith("/.git") ? base(repo.slice(0, -5)) : base(repo).replace(/\.git$/, "");
+  if (repo.endsWith("/.git")) return base(repo.slice(0, -5));
+  const own = base(repo);
+  return own === ".bare" ? base(repo.slice(0, -own.length - 1)) : own.replace(/\.git$/, "");
+}
+
+// 모두 끝난 뒤에 결과(또는 첫 실패)를 돌려준다: 하나가 실패해도 나머지 실행이 끝나기 전에는 이 장소가 끝난 것이 아니다.
+export async function both(a, b) {
+  const done = await Promise.allSettled([a, b]);
+  const failed = done.find((d) => d.status === "rejected");
+  if (failed) throw failed.reason;
+  return done.map((d) => d.value);
+}
+
+// items를 limit개씩만 동시에 처리한다(앱의 열린 파일 수와 머신당 exec 수 한도를 넘지 않게).
+export async function pool(items, limit, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) await fn(items[next++]);
+  }));
 }
 
 // `git rev-list --left-right --count HEAD...@{upstream}` 결과(성공 시 stdout)에서 [ahead, behind].
@@ -126,7 +149,13 @@ export function gitInfo({ on, top, repo, branchOk, branchOut, countsOk, countsOu
 // 이름 뒤에 붙는 꼬리 정보: 저장소/브랜치(이름이 이미 말하면 생략, master/main 생략)와 ahead/behind.
 export function gitTailParts(g, tree, name) {
   const raw = g.branch ?? "detached";
-  const same = (a) => a.toLowerCase() === name.toLowerCase();
+  const fullName = name.toLowerCase();
+  const emoji = EMOJI.exec(name)?.[0];
+  const label = emoji ? name.slice(emoji.length).trim().toLowerCase() : fullName;
+  const same = (a) => {
+    const text = a.toLowerCase();
+    return text === fullName || text === label;
+  };
   const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
   const repo = tree || same(g.name) ? "" : g.name;
   return { where: [repo, branch].filter(Boolean).join(" · "), ahead: g.ahead, behind: g.behind };

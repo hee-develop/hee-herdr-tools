@@ -6,7 +6,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { props, shared, setShared, closeOverlay, openOverlay, theme, settings } from "herdr";
 
-export const VERSION = "0.3.2";
+export const VERSION = "0.3.3";
 const CHECK = false;
 const REPO = "rabeeh-ta/herdr-git-graph";
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,7 +48,7 @@ export async function check() {
 }
 
 export function openUpdate() {
-  openOverlay({ mod: "git-graph-branch", kind: "dialog", width: 460, height: 400, props: { role: "update" } });
+  openOverlay({ mod: "git-graph", kind: "dialog", width: 460, height: 400, props: { role: "update" } });
 }
 
 // The update window, opened with props { role: "update" }.

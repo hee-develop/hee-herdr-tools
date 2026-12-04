@@ -6,6 +6,26 @@ export const MAX_FILES = 1000;
 
 export const countLines = (text) => text ? text.split("\n").length - Number(text.endsWith("\n")) : 0;
 
+const wideGlyph = /[\p{Ideographic}\p{Emoji_Presentation}\p{Extended_Pictographic}\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]/gu;
+
+// Columns a line needs: wide glyphs (CJK, emoji) take two. Surrogate pairs already count as two.
+export function displayColumns(text) {
+  let columns = text.length;
+  for (const glyph of text.match(wideGlyph) ?? []) {
+    if (glyph.length === 1) columns++;
+  }
+  return columns;
+}
+
+// The diff is laid out for 11px text: 20px rows, 7px characters. Both scale with the font size.
+export const rowHeight = (size) => Math.ceil(size * 1.8);
+export const charWidth = (size) => size * 0.64;
+
+// Digits of the largest line number, at least 4: the gutter's width in characters.
+export const gutterChars = (rows) => Math.max(4, String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length);
+export const gutterWidth = (chars, size) => Math.ceil(chars * charWidth(size)) + 2;
+export const diffMinWidth = (longest, chars, size) => Math.max(300, longest * charWidth(size) + gutterWidth(chars, size) + 20);
+
 // Text draws a tab as nothing: pad each to the next 4-column stop.
 export const untab = (text) => text.replace(/[^\t]*\t/g, (s) => s.slice(0, -1).padEnd((s.length - 1) - (s.length - 1) % 4 + 4));
 
@@ -156,3 +176,27 @@ export function confirmModel(items) {
 }
 
 export const menuLabel = (items) => (items.length > 1 ? `Discard ${items.length} files` : "Discard");
+
+// ---- Shared git scan scheduling ----
+
+// After a scan that took `duration` ms: when a file-watch event may trigger the next one (watchAt)
+// and when the poll may (pollAt). Cheap scans react at once; costly ones back off up to 60s.
+export function scanDelays(finished, duration) {
+  const delay = duration < 500 ? 0 : Math.min(60000, 5 * duration);
+  return { watchAt: finished + delay, pollAt: finished + Math.max(10000, delay) };
+}
+
+// Whether a finished scan answers a request. `after`: the request needs a scan started at or after it.
+// urgent requests ignore the watch back-off.
+export function scanReusable(scan, now, after, urgent) {
+  return scan?.status?.code === 0 && now < scan.pollAt && (scan.started >= after || (!urgent && now < scan.watchAt));
+}
+
+// Whether the panel should read again now. context: { catchUp, dirtyAt, watchAt, pollAt }.
+export const refreshDue = (context, now) => Boolean(context.catchUp || (context.dirtyAt && now >= context.watchAt) || now >= context.pollAt);
+
+// Whether the first `max` entries of `git status --porcelain=v1 -z` include a tracked file
+// (only untracked ones need no HEAD and no numstat).
+export function hasTracked(statusStdout, max = MAX_FILES) {
+  return statusStdout.split("\0").filter(Boolean).slice(0, max).some((entry) => !entry.startsWith("??"));
+}

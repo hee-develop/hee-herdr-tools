@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {
   countLines, untab, diffRows, parseNumstat, parseChanges, pruneSelection, selectionAfterClick,
   menuTarget, requestItems, discardArgs, discardNote,
+  displayColumns, rowHeight, charWidth, gutterChars, gutterWidth, diffMinWidth, scanDelays, scanReusable, refreshDue, hasTracked,
   MAX_LISTED, itemsOf, isNewFile, confirmHeight, dialogWidth, confirmModel, menuLabel,
-} from "../mods/git-changes/logic.js";
+} from "../mods/file-changes/logic.js";
 
 const mk = (...paths) => paths.map((path) => ({ path, status: "M", fresh: false }));
 const files = mk("a", "b", "c", "d", "e");
@@ -295,4 +296,75 @@ test("confirmModel: file names with spaces, tabs and Korean pass through unchang
   const m = confirmModel(items);
   assert.deepEqual(m.listed.map((i) => i.path), ["공백 있는 파일.txt", "a\tb.txt"]);
   assert.match(confirmModel([items[0]]).detail, /^공백 있는 파일\.txt 의/);
+});
+
+test("displayColumns: wide glyphs take two columns", () => {
+  assert.equal(displayColumns(""), 0);
+  assert.equal(displayColumns("abc"), 3);
+  assert.equal(displayColumns("한글"), 4);
+  assert.equal(displayColumns("漢字a"), 5);
+  assert.equal(displayColumns("ＡＢ"), 4);
+  assert.equal(displayColumns("😀"), 2);
+  assert.equal(displayColumns("a😀b"), 4);
+});
+
+test("rowHeight and charWidth scale with the font size (11px: 20px rows, 7px chars)", () => {
+  assert.equal(rowHeight(11), 20);
+  assert.equal(rowHeight(14), 26);
+  assert.equal(Math.round(charWidth(11)), 7);
+  assert.equal(charWidth(0), 0);
+});
+
+test("gutter: at least 4 characters, grows with the largest line number", () => {
+  assert.equal(gutterChars([]), 4);
+  assert.equal(gutterChars([{ kind: "@", text: "@@" }, { number: 99 }]), 4);
+  assert.equal(gutterChars([{ number: 12345 }, { number: 7 }]), 5);
+  assert.equal(gutterWidth(4, 10), Math.ceil(4 * 6.4) + 2);
+  assert.ok(gutterWidth(4, 14) > gutterWidth(4, 11));
+});
+
+test("diffMinWidth: at least 300, otherwise text plus gutter plus 20", () => {
+  assert.equal(diffMinWidth(0, 4, 11), 300);
+  assert.equal(diffMinWidth(10, 4, 11), 300);
+  const wide = diffMinWidth(200, 4, 11);
+  assert.equal(wide, 200 * charWidth(11) + gutterWidth(4, 11) + 20);
+  assert.ok(diffMinWidth(200, 4, 14) > wide);
+});
+
+test("scanDelays: cheap scans react at once, costly ones back off up to 60s", () => {
+  assert.deepEqual(scanDelays(1000, 100), { watchAt: 1000, pollAt: 11000 });
+  assert.deepEqual(scanDelays(1000, 499), { watchAt: 1000, pollAt: 11000 });
+  assert.deepEqual(scanDelays(1000, 500), { watchAt: 3500, pollAt: 11000 });
+  assert.deepEqual(scanDelays(1000, 4000), { watchAt: 21000, pollAt: 21000 });
+  assert.deepEqual(scanDelays(1000, 100000), { watchAt: 61000, pollAt: 61000 });
+});
+
+test("scanReusable: needs a good status inside pollAt, and a start after the request or an unexpired watch back-off", () => {
+  const scan = { status: { code: 0 }, started: 100, watchAt: 200, pollAt: 1000 };
+  assert.equal(scanReusable(undefined, 150, 0, false), false);
+  assert.equal(scanReusable({ ...scan, status: { code: 1 } }, 150, 0, false), false);
+  assert.equal(scanReusable({ ...scan, status: undefined }, 150, 0, false), false);
+  assert.equal(scanReusable(scan, 150, 100, true), true);   // started at or after the request
+  assert.equal(scanReusable(scan, 150, 101, true), false);  // urgent: back-off does not help
+  assert.equal(scanReusable(scan, 150, 101, false), true);  // inside watch back-off
+  assert.equal(scanReusable(scan, 250, 101, false), false); // back-off over
+  assert.equal(scanReusable(scan, 1000, 0, false), false);  // past pollAt
+});
+
+test("refreshDue: catch-up, a watch edit past its back-off, or the poll", () => {
+  assert.equal(refreshDue({ pollAt: 1000, watchAt: 1000 }, 500), false);
+  assert.equal(refreshDue({ pollAt: 1000, watchAt: 1000 }, 1000), true);
+  assert.equal(refreshDue({ catchUp: true, pollAt: 1000 }, 0), true);
+  assert.equal(refreshDue({ dirtyAt: 5, watchAt: 300, pollAt: 1000 }, 299), false);
+  assert.equal(refreshDue({ dirtyAt: 5, watchAt: 300, pollAt: 1000 }, 300), true);
+  assert.equal(refreshDue({ dirtyAt: 0, watchAt: 0, pollAt: 1000 }, 10), false);
+  assert.equal(refreshDue({ dirtyAt: 0 }, 10), false); // pollAt unset yet: undefined compares false
+});
+
+test("hasTracked: only untracked entries need no HEAD lookup", () => {
+  assert.equal(hasTracked(""), false);
+  assert.equal(hasTracked("?? a\0?? b c\0"), false);
+  assert.equal(hasTracked("?? a\0 M b\0"), true);
+  assert.equal(hasTracked("A  a\0"), true);
+  assert.equal(hasTracked("?? a\0 M b\0", 1), false); // only the shown entries count
 });
