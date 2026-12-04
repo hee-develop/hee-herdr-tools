@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { find, tabProgram, tabLabel, tabText, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, thumbRect, dragScroll } from "../mods/hee-tab-bar/logic.js";
+import { find, tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll } from "../mods/hee-tab-bar/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: "i.svg", tint: true, tile: null, color: null, shell: false, agent: true, ...o });
 const shell = prog({ key: "shell", name: "zsh", agent: false, shell: true, icon: "sh.svg" });
@@ -61,23 +61,19 @@ test("tabLabel: 포커스 없는 쉘 pane은 lead가 아니라 제목이 무시�
   assert.equal(tabLabel(tab({ name: "1" }), [pane({ program: shell, title: "building", focused: true })]), "building");
 });
 
-test("tabText: 줌 표시", () => {
-  assert.equal(tabText(tab({ zoomed: true }), "x"), "x Z");
-  assert.equal(tabText(tab(), "x"), "x");
-});
 
-test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 10", () => {
+test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 0", () => {
   const root = { traffic_lights: [76, 12], children: [{ id: "sidebar", size: { px: 100 } }] };
   const mac = { platform: "macos", titlebar: "none", fullscreen: false };
-  assert.equal(lightsPadding(root, mac, 1), Math.max(10, (76 + 64) / 1 - 100)); // 40
-  assert.equal(lightsPadding(root, mac, 2), 10); // (140/2) - 100 < 10
+  assert.equal(lightsPadding(root, mac, 1), Math.max(0, (76 + 64) / 1 - 100)); // 40
+  assert.equal(lightsPadding(root, mac, 2), 0); // (140/2) - 100 < 0
   assert.equal(lightsPadding({ ...root, children: [{ id: "sidebar", hidden: true, size: { px: 100 } }] }, mac, 1), 140);
   assert.equal(lightsPadding({ traffic_lights: [76, 12] }, mac, 1), 140); // 사이드바 없음
-  assert.equal(lightsPadding(root, { ...mac, fullscreen: true }, 1), 10);
-  assert.equal(lightsPadding(root, { ...mac, platform: "windows" }, 1), 10);
-  assert.equal(lightsPadding(root, { ...mac, titlebar: "system" }, 1), 10);
-  assert.equal(lightsPadding({ children: [] }, mac, 1), 10); // traffic_lights 없음
-  assert.equal(lightsPadding(root, null, 1), 10);
+  assert.equal(lightsPadding(root, { ...mac, fullscreen: true }, 1), 0);
+  assert.equal(lightsPadding(root, { ...mac, platform: "windows" }, 1), 0);
+  assert.equal(lightsPadding(root, { ...mac, titlebar: "system" }, 1), 0);
+  assert.equal(lightsPadding({ children: [] }, mac, 1), 0); // traffic_lights 없음
+  assert.equal(lightsPadding(root, null, 1), 0);
 });
 
 test("panelIsOn", () => {
@@ -114,18 +110,4 @@ test("revealScroll: 보이면 그대로, 밖이면 최소 이동, 화면보다 �
   assert.equal(revealScroll(0, [300, 600], 200), 300);
   assert.equal(revealScroll(70, undefined, 200), 70);
   assert.equal(revealScroll(70, [0, 10], 0), 70);
-});
-
-test("thumbRect: 넘칠 때만, 폭은 비율(최소 24), 끝에서 오른쪽 끝", () => {
-  assert.equal(thumbRect(0, 200, 200), null);
-  assert.equal(thumbRect(0, 100, 0), null);
-  assert.deepEqual(thumbRect(0, 400, 200), { left: 0, width: 100 });
-  assert.deepEqual(thumbRect(200, 400, 200), { left: 100, width: 100 });
-  assert.equal(thumbRect(0, 10000, 200).width, 24);
-});
-
-test("dragScroll: thumb 이동을 스크롤 거리로 바꾸고 범위를 자른다", () => {
-  assert.equal(dragScroll(0, 50, 400, 200, 100), 100);
-  assert.equal(dragScroll(0, 500, 400, 200, 100), 200);
-  assert.equal(dragScroll(100, -500, 400, 200, 100), 0);
 });

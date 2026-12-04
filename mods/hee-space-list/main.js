@@ -4,10 +4,10 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { sidebarNarrow, rowHeight, where, glyph, tone, avatarFill, avatarInitial, assignColors, nestWorktrees, planMoves, remoteNames, rebuilt as isRebuilt, gitInfo, gitTailParts, both, pool } from "./logic.js";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { sidebarNarrow, sidebarWidth, rowHeight, where, place, glyph, tone, avatarInitial, marksAreLetters, EMOJI, DEFAULT_COLOR, PALETTE, SWATCH_NAMES, SEARCH_HINT_WIDTH, assignColors, canPruneColors, nameWithoutEmoji, markFill, formatShortcut, spaceMenuItems, nextSwatch, nestWorktrees, planMoves, remoteNames, rebuilt as isRebuilt, gitInfo, gitTailParts, both, pool } from "./logic.js";
+import { spaces, machines, panes, run, openOverlay, closeOverlay, props, keys, checking, exec, hc, theme, shared, setShared, watchFolder, window, layout, layoutOptions } from "herdr";
 
 // The sidebar's rail goes by its width (see logic.js sidebarNarrow).
 const narrow = () => sidebarNarrow(layout());
@@ -16,6 +16,9 @@ const RAIL_CELL = 32;
 // A space's name and its git tail never shrink below this, so a short one ("api")
 // stays readable instead of turning into an ellipsis next to a long branch.
 const SIDE_MIN = 48;
+// A hidden window (minimized, covered, another Space) has nothing to refresh for.
+const hidden = () => window()?.visible === false;
+const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
@@ -30,6 +33,8 @@ export { glyph, tone };
 
 export default class Spaces extends View {
   init(_props, cx) {
+    // The popup is this mod opened again (see openMenu); it has no list state, timers or watches.
+    if (props()?.menu) { this.initMenu(cx); return; }
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -47,16 +52,23 @@ export default class Spaces extends View {
     this.scroll = ScrollHandle.new(); // the list's position: the active space is brought into view through it
     this.activeAt = -1; // the active space's place among the list's children (headers and rows), -1 when not drawn
     this.machines = [];
+    this.machinesLoaded = false; // `hc machine ls` was read at least once
     try {
       this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
       if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    if (checking()) return;
     this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
+    cx.timer.every(15000, (cx) => { if (!hidden()) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
-    cx.timer.every(250, (cx) => this.checkNew(cx));
+    cx.timer.every(250, (cx) => { if (!hidden()) this.checkNew(cx); });
+  }
+
+  // Not while `herdr-app check` runs: it must leave the user's storage alone.
+  save(key, value) {
+    if (!checking()) localStorage.setItem(key, JSON.stringify(value));
   }
 
   checkNew(cx) {
@@ -120,7 +132,7 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) { this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); this.machinesLoaded = true; } } catch {}
       cx.notify();
     });
   }
@@ -135,7 +147,7 @@ export default class Spaces extends View {
     const state = this.reconnecting[name] ??= { machine, removed: false };
     state.busy = true;
     state.error = null;
-    localStorage.setItem("machines.reconnecting", JSON.stringify(this.reconnecting));
+    this.save("machines.reconnecting", this.reconnecting);
     cx.notify();
     cx.spawn(async cx => {
       try {
@@ -150,7 +162,7 @@ export default class Spaces extends View {
         if (!state.removed) {
           await ask(["machine", "rm", name]);
           state.removed = true;
-          localStorage.setItem("machines.reconnecting", JSON.stringify(this.reconnecting));
+          this.save("machines.reconnecting", this.reconnecting);
         }
         const args = ["machine", "add"];
         if (machine.via) args.push("--via", machine.target);
@@ -160,13 +172,13 @@ export default class Spaces extends View {
         if (machine.temporary) args.push("--temp");
         await ask(args);
         this.folded.delete(name);
-        localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
+        this.save("machines.folded", [...this.folded]);
         delete this.reconnecting[name];
       } catch (e) {
         state.error = String(e.message ?? e);
         state.busy = false;
       }
-      localStorage.setItem("machines.reconnecting", JSON.stringify(this.reconnecting));
+      this.save("machines.reconnecting", this.reconnecting);
       this.refreshMachines(cx);
       cx.notify();
     });
@@ -246,9 +258,124 @@ export default class Spaces extends View {
     });
   }
 
-  menu(w) {
+  openMenu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+    openOverlay({ mod: "hee-space-list", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+  }
+
+  // The popup instance: Herdr's space menu items plus Color. `git` is "main" | "linked" once known.
+  initMenu(cx) {
+    this.at = 0;
+    this.checkout = null;
+    this.colorsOpen = false;
+    this.colorAt = -1;
+    this.focus = cx.focus_handle();
+    this.focus.focus();
+    const space = spaces().find((s) => s.id === props().space);
+    const cwd = space && place(space, panes());
+    if (!cwd) return;
+    cx.spawn(async (cx) => {
+      try {
+        const on = space.machine;
+        const [top, common] = await Promise.all([
+          exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], { cwd, on }),
+          exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on }),
+        ]);
+        if (top.code === 0 && common.code === 0) {
+          this.checkout = common.stdout.replace(/\n$/, "") === `${top.stdout.replace(/\n$/, "")}/.git` ? "main" : "linked";
+          cx.notify();
+        }
+      } catch {}
+    });
+  }
+
+  runMenuItem(item) {
+    const id = props().space;
+    if (item.kind === "color") {
+      this.colorsOpen = !this.colorsOpen;
+      this.colorAt = -1;
+      return;
+    }
+    closeOverlay(props().overlay);
+    if (item.kind === "worktree") {
+      openOverlay({ mod: "worktree", kind: "dialog", ...(item.action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: { space: id, action: item.action } });
+    } else run(item.command, { id });
+  }
+
+  chooseColor(token) {
+    const id = props().space;
+    if (spaces().some((s) => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
+    closeOverlay(props().overlay);
+  }
+
+  menuView(t) {
+    const id = props().space;
+    const mac = window()?.platform === "macos";
+    const items = spaceMenuItems(this.checkout);
+    const letters = marksAreLetters(layoutOptions());
+    const selected = shared("space.colors")?.[id] ?? DEFAULT_COLOR;
+    const hint = (item) => item.kind === "command"
+      ? formatShortcut(keys().find((b) => b.section === "global" && (b.action === item.command || b.action === `${item.command}:${id}`))?.keys, mac)
+      : "";
+    return v_flex().id("space-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") {
+          if (this.colorsOpen) { this.colorsOpen = false; this.colorAt = -1; }
+          else closeOverlay(props().overlay);
+        } else if (e.key === "up" || e.key === "down") {
+          this.colorAt = -1;
+          this.at = (this.at + (e.key === "down" ? 1 : items.length - 1)) % items.length;
+        } else if (this.colorsOpen && (e.key === "left" || e.key === "right")) {
+          this.colorAt = nextSwatch(this.colorAt, e.key, PALETTE.length);
+        } else if (e.key === "enter") {
+          if (this.colorsOpen && this.colorAt >= 0) this.chooseColor(PALETTE[this.colorAt]);
+          else if (items[this.at]) this.runMenuItem(items[this.at]);
+        } else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .children(items.flatMap((item, i) => {
+        const isColor = item.kind === "color";
+        const shortcut = hint(item);
+        const row = h_flex().id(`menu-item-${i}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
+          .text_color(t.foreground).when(i === this.at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).cursor_pointer()
+          .on_click((_e, cx) => {
+            this.at = i;
+            this.runMenuItem(item);
+            cx.notify();
+          })
+          .child(icon(item.icon, 14).text_color(t.muted))
+          .child(div().flex_1().truncate().child(item.label))
+          .when(Boolean(shortcut), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(shortcut)))
+          .when(isColor, (el) => el.child(icon(`chevron-${this.colorsOpen ? "down" : "right"}`, 11).text_color(t.dim)));
+        if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
+        if (!isColor || !this.colorsOpen) return [row];
+        return [row, h_flex().h(33).px(6).gap(3).items_center().children(PALETTE.map((token, j) =>
+          h_flex().id(`swatch-${token}`).size(28).items_center().justify_center().rounded(5)
+            .tooltip(SWATCH_NAMES[token]).cursor_pointer().hover((s) => s.bg(t.hover))
+            .when(j === this.colorAt, (el) => el.bg(t.selected))
+            .on_click(() => this.chooseColor(token))
+            .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(markFill(token, letters, t))
+              .when(token === selected, (el) => el.child(icon("check", 11).text_color(t.chrome))))))];
+      }));
+  }
+
+  // The "Search or run" field (Herdr's palette), as in Herdr's own sidebar: only where the window's
+  // buttons sit above the list (macOS, not fullscreen).
+  search(t, width) {
+    const hint = formatShortcut(keys().find((k) => k.section === "global" && k.action === "app.palette")?.keys, true);
+    return h_flex().id("space-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(7)
+      .bg(t.hover).text_color(t.dim).hover((s) => s.bg(t.selected).text_color(t.foreground)).cursor_pointer()
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("app.palette"))
+      .child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none())
+      .child(div().flex_1().min_w(0).truncate().text_size(12.5).child("Search or run"))
+      .when(Boolean(hint) && width >= SEARCH_HINT_WIDTH, (el) => el.child(div().flex_none().text_size(11).child(hint)));
+  }
+
+  cancelDrag(cx) {
+    if (this.pressed === null) return;
+    this.pressed = this.over = null;
+    cx.notify();
   }
 
   orderingDue(now) {
@@ -316,7 +443,7 @@ export default class Spaces extends View {
         .on_click((_e, cx) => {
           if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
           folded ? this.folded.delete(m) : this.folded.add(m);
-          localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
+          this.save("machines.folded", [...this.folded]);
           cx.notify();
         })
         .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${m}`)
@@ -385,8 +512,10 @@ export default class Spaces extends View {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
-    const color = colors[w.id] ?? "ansi6";
-    const fill = avatarFill(color, t);
+    const color = colors[w.id] ?? DEFAULT_COLOR;
+    const letters = marksAreLetters(layoutOptions());
+    const fill = markFill(color, letters, t);
+    const emoji = !tree && !letters ? EMOJI.exec(w.name)?.[0] : undefined;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -426,20 +555,25 @@ export default class Spaces extends View {
         } else if (from === w.id) run("space.select", { id: w.id });
         cx.notify();
       })
-      .on_mouse_down("right", () => this.menu(w))
+      .on_mouse_down("right", () => this.openMenu(w))
       .child(
         h_flex()
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(avatarInitial(w.name))))
+          .when(!tree && letters, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(avatarInitial(w.name))))
+          .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
+            .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           // 이름은 앞쪽을 줄인다(…app-mirror-1): 같은 저장소의 worktree는 끝부분이 서로를 구분한다.
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_ellipsis_start().text_color(t.foreground).child(w.name))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_ellipsis_start().text_color(t.foreground).child(nameWithoutEmoji(w.name, tree)))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
   }
 
   compact({ w, i }, t) {
+    const letters = marksAreLetters(layoutOptions());
+    const emoji = letters ? undefined : EMOJI.exec(w.name)?.[0];
+    const fill = letters ? undefined : markFill((shared("space.colors") ?? {})[w.id], false, t);
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -451,15 +585,22 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
+      .on_mouse_down("right", () => this.openMenu(w))
+      .tooltip(w.name)
+      .child(letters ? div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1))
+        : emoji ? div().text_size(14).child(emoji)
+        : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
   render() {
     const t = theme();
+    if (props()?.menu) return this.menuView(t);
     const collapsed = narrow();
     const sp = spaces();
-    const { kept, changed } = assignColors(sp, shared("space.colors"));
+    // A space missing from the list may just be on a machine still loading: its color stays until every machine is readable.
+    const prune = canPruneColors(sp.length, machines(), this.machines, this.machinesLoaded);
+    const { kept, changed } = assignColors(sp, shared("space.colors"), undefined, prune);
     if (changed) setShared("space.colors", kept);
     const list = this.grouped(t, collapsed);
     // Bring the active space into view when it, or its place in the list, changes; a row already in view stays put.
@@ -469,7 +610,11 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
+    const searchRow = window()?.platform === "macos" && !collapsed && !window()?.fullscreen;
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+      // A drag released outside the list or the window never reaches the rows' mouse up.
+      .on_window_mouse_move((e, cx) => { if (e.pressed_button !== "left") this.cancelDrag(cx); })
+      .when(searchRow, (el) => el.child(h_flex().flex_none().px(8).pt(2).child(this.search(t, sidebarWidth(layout())))))
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))

@@ -2,13 +2,16 @@ hee-herdr-tools - third-party notices
 
 1. mods/hee-agent-list, mods/file-changes, mods/hee-space-list, mods/hee-tab-bar
    Derived from mods bundled with Herdr (agents, changes, spaces, tabs;
-   Herdr 0.1.14-0.1.15), licensed under the Apache License, Version 2.0.
+   Herdr 0.1.14-0.1.15; the tab bar was rebased on sheet-tabs, Herdr 0.1.20;
+   parts of sheet-side, Herdr 0.1.20, were ported into the agents and spaces
+   lists, and mods/hee-agent-list/sidebar.js is copied from it),
+   licensed under the Apache License, Version 2.0.
    A copy of that license: LICENSES/Apache-2.0-Herdr.txt
    These files were modified. Changes include: grouped/priority agent list,
    multi-select and multi-file discard in Changes, avatar colors and worktree
-   grouping in Spaces, live terminal titles in the tab bar, and moving pure
-   logic into logic.js for testing. These derived files remain under the
-   Apache License 2.0.
+   grouping in Spaces, live terminal titles, a Git panel button and wheel
+   scrolling in the tab bar, and moving pure logic into logic.js for testing.
+   These derived files remain under the Apache License 2.0.
    mods/file-changes/menu.js (the Discard menu) is new code written for file-changes.
 
 2. mods/git-graph

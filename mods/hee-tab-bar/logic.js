@@ -1,4 +1,4 @@
-// Modified from Herdr's bundled `tabs` mod (Apache License 2.0); see NOTICE.
+// Modified from Herdr's bundled `sheet-tabs` mod (Apache License 2.0); see NOTICE.
 // hee-tab-bar의 순수 로직: 탭 이름·아이콘 프로그램 결정, 신호등 여백 계산. herdr·gpui 의존 없음.
 
 export function find(node, id) {
@@ -34,8 +34,22 @@ export function tabLabel(tab, ps) {
   return follows && telling ? live : base;
 }
 
-// 줌된 탭은 이름 뒤에 " Z".
-export const tabText = (tab, name) => (tab.zoomed ? `${name} Z` : name);
+// 프로그램 배경(#rrggbb) 위에서 더 잘 읽히는 글자색: 검정 또는 흰색.
+export function inkOn(hex) {
+  const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16)));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#ffffff";
+}
+
+// 두 색(#rrggbb)을 섞는다. weight 0은 background, 1은 foreground.
+export function mix(background, foreground, weight) {
+  return "#" + [1, 3, 5].map((i) => {
+    const base = parseInt(background.slice(i, i + 2), 16);
+    const ink = parseInt(foreground.slice(i, i + 2), 16);
+    return Math.round(base + (ink - base) * weight).toString(16).padStart(2, "0");
+  }).join("");
+}
 
 // macOS 신호등 버튼 때문에 탭 바 왼쪽에 둘 여백(px).
 // root: layout(), w: window(), zoom: settings().zoom.
@@ -43,8 +57,8 @@ export const tabText = (tab, name) => (tab.zoomed ? `${name} Z` : name);
 export function lightsPadding(root, w, zoom) {
   const sidebar = find(root, "sidebar");
   return w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
-    ? Math.max(10, (root.traffic_lights[0] + 64) / zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
-    : 10;
+    ? Math.max(0, (root.traffic_lights[0] + 64) / zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
+    : 0;
 }
 
 // 옆 패널 버튼이 켜져 있는가: 패널이 보이고 그 스택의 활성 자식이 id.
@@ -79,14 +93,3 @@ export function revealScroll(x, span, viewport) {
   if (right > x + viewport) return Math.min(left, right - viewport);
   return x;
 }
-
-// 스크롤바 thumb의 위치와 폭. 넘치지 않으면 null.
-export function thumbRect(x, content, viewport, min = 24) {
-  if (viewport <= 0 || content <= viewport + 0.5) return null;
-  const width = Math.max(min, (viewport * viewport) / content);
-  return { left: (viewport - width) * (clampScroll(x, content, viewport) / (content - viewport)), width };
-}
-
-// thumb를 dx만큼 끌었을 때의 스크롤 위치. start: 끌기 시작한 스크롤 위치.
-export const dragScroll = (start, dx, content, viewport, thumbWidth) =>
-  clampScroll(start + (dx * (content - viewport)) / Math.max(1, viewport - thumbWidth), content, viewport);

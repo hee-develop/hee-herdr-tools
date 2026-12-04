@@ -195,3 +195,48 @@ export function pendingPinsAfter(pendingPins, all, migrating) {
   });
   return { pending, toPin };
 }
+
+// "Agents 12 · 2 need you": the count is agents() as a whole. Only the grouped view has
+// no "Needs you" section, so only there the heading says how many need you.
+export function agentCounts(list, grouped) {
+  return { count: list.length, needs: grouped ? list.filter((a) => a.status === "blocked").length : 0 };
+}
+
+export const needsLabel = (n) => `${n} ${n === 1 ? "needs" : "need"} you`;
+
+// Agent address -> helpers folded (true) or shown (false), as the person last chose.
+// Saved state may be damaged: fall back to empty.
+export function parseHelperChoices(raw) {
+  try {
+    const v = JSON.parse(raw ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+// A helper that needs you keeps its parent's helpers open. Without a choice, the layout's
+// `helpers` option decides. `subs`: buildTree() result, `listed`: Map address -> status.
+export const helpersForced = (subs, listed) => subs.some((s) => kidStatus(s.t, listed) === "blocked");
+
+export function helpersFolded({ choice, option, forced }) {
+  return Boolean(choice ?? option === "folded") && !forced;
+}
+
+// Choices of agents that are gone and have no age record either: a fold lives as long as
+// the agent's age record does. Returns { choices, dirty } (a new object when dirty).
+export function pruneHelperChoices(choices, listed, changed) {
+  const stale = Object.keys(choices).filter((a) => !listed.has(a) && !(a in changed));
+  if (!stale.length) return { choices, dirty: false };
+  const next = { ...choices };
+  for (const a of stale) delete next[a];
+  return { choices: next, dirty: true };
+}
+
+// In the priority view the Idle section starts folded; only a saved "true" opens it.
+export const IDLE_SECTION = `sec-${RANK.idle}`;
+export const idleOpenFrom = (raw) => raw === "true";
+export const isIdleSection = (id, byPriority) => byPriority && id === IDLE_SECTION;
+
+// Row tooltip: space · detail · machine, empty parts left out.
+export const rowTooltip = (a, detail, machine) => [a.space_name, detail, machine].filter(Boolean).join(" · ");
+
+export const railTooltip = (a) => `${a.space_name} · ${a.tab_name}`;
