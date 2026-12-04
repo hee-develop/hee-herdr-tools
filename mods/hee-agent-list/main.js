@@ -3,24 +3,12 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { find, sidebarNarrow, leadPanes, kidStatus, duration, trackChanges, parseChanged, parsePins, buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels, machineOf, rowName, groupAgents, pendingPinsAfter } from "./logic.js";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { sidebarNarrow, leadPanes, kidStatus, duration, trackChanges, parseChanged, parsePins, buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels, machineOf, rowName, groupAgents, pendingPinsAfter, agentCounts, needsLabel, parseHelperChoices, helpersForced, helpersFolded, pruneHelperChoices, idleOpenFrom, isIdleSection, rowTooltip, railTooltip } from "./logic.js";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, checking } from "herdr";
+import { toggleSidebar } from "./sidebar.js";
 
 // The sidebar's rail goes by its width (see logic.js sidebarNarrow).
 const narrow = () => sidebarNarrow(layout());
-
-function findNode(id) {
-  return find(layout(), id);
-}
-
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-function toggleSidebar() {
-  const width = findNode("sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
-}
 
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
@@ -36,26 +24,45 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     if (props()?.sortMenu) return;
+    // A load check (checking()) only looks: no timers, no writes to localStorage.
+    this.persist = !checking();
+    // Group headers fold for the session; helpers and the Idle section are remembered.
     this.folded = new Set();
+    this.idleOpen = idleOpenFrom(localStorage.getItem("idle.open"));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = parseChanged(localStorage.getItem("changed"));
     this.pendingPins = parsePins(localStorage.getItem("pins"));
-    if (!this.pendingPins.length) localStorage.removeItem("pins");
+    if (this.persist && !this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
-    cx.timer.every(30000, (cx) => cx.notify());
+    if (!this.persist) return;
+    cx.timer.every(30000, (cx) => { if (window()?.visible !== false) cx.notify(); });
+  }
+
+  // Read fresh each time: several copies of this mod share the store, and none may write over another's click.
+  helperChoices() {
+    return parseHelperChoices(localStorage.getItem("helpers.folded"));
+  }
+
+  setHelpersFolded(address, folded) {
+    if (!this.persist) return;
+    localStorage.setItem("helpers.folded", JSON.stringify({ ...this.helperChoices(), [address]: folded }));
   }
 
   // Stamps agents whose state changed (logic.js trackChanges).
   track(list, now) {
     const r = trackChanges(this.changed, list, now);
     this.changed = r.changed;
-    if (!r.dirty) return;
+    if (!r.dirty || !this.persist) return;
+    // A fold outlives its agent only as long as the agent's age record does.
+    const pruned = pruneHelperChoices(this.helperChoices(), new Set(list.map((a) => a.address)), this.changed);
+    if (pruned.dirty) localStorage.setItem("helpers.folded", JSON.stringify(pruned.choices));
     localStorage.setItem("changed", JSON.stringify(this.changed));
   }
 
   // Keep offline pins until their terminal returns, and keep each pending until
   // core echoes the label so a failed write doesn't erase the old pin.
   migratePins(all) {
+    if (!this.persist) return;
     const { pending, toPin } = pendingPinsAfter(this.pendingPins, all, this.migratingPins);
     for (const address of toPin) {
       this.migratingPins.add(address);
@@ -143,12 +150,20 @@ export default class Agents extends View {
     return div().size(7).mx(3).flex_none().rounded(4).bg(a.status === "done" ? color : t.dim + "00");
   }
 
+  // "Agents 12 · 2 need you": the count is every agent; the need-you count only where no "Needs you" section says it.
+  agentsTitle(t, { count, needs }) {
+    return h_flex().gap(6).items_center().text_size(11.5).font_medium().text_color(t.dim).child("Agents")
+      .when(count > 0, (el) => el.child(div().text_color(t.dim).opacity(0.8).child(String(count))))
+      .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(needsLabel(needs))));
+  }
+
   render(cx) {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
     let list = agents();
+    const counts = agentCounts(list, sort.id === "grouped");
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
@@ -168,17 +183,26 @@ export default class Agents extends View {
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
+    // Helpers: the person's saved choice, else the layout's `helpers` option; one that needs you keeps them open.
+    const choices = this.helperChoices();
+    const helpersOption = layoutOptions().helpers;
+    const helperState = (a, subs) => {
+      const forced = helpersForced(subs, this.listed);
+      return { forced, folded: helpersFolded({ choice: choices[a.address], option: helpersOption, forced }) };
+    };
+
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
-      const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
+      const state = helperState(a, subs);
+      const r = row(a, i, subs, state);
+      if (state.folded) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
-    const fold = (a, subs) => {
+    const fold = (a, subs, { folded, forced }) => {
       const top = topStatus(subs.map((s) => kidStatus(s.t, this.listed)));
-      const open = !this.folded.has(a.address);
+      const open = !folded;
       return div()
         .id(`fold-${a.address}`)
         .h(18)
@@ -189,13 +213,16 @@ export default class Agents extends View {
         .rounded(4)
         .text_size(11)
         .text_color(open ? t.dim : (t[top] ?? t.dim))
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          open ? this.folded.add(a.address) : this.folded.delete(a.address);
-          cx.notify();
-        })
+        // While a helper needs you it can't be folded: the chevron stays, without a button.
+        .when(!forced, (el) => el
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip(folded ? "Show helpers" : "Hide helpers")
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            this.setHelpersFolded(a.address, !folded);
+            cx.notify();
+          }))
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none())
         .when(!open, (el) => el.child(String(subs.length)));
     };
@@ -209,7 +236,7 @@ export default class Agents extends View {
     const { labels, detail } = computeLabels(list, tabs, leads, tabCounts);
     const label = (a) => labels.get(a.address);
 
-    const row = (a, i, subs = []) => {
+    const row = (a, i, subs = [], state = { folded: false, forced: false }) => {
       const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
@@ -226,8 +253,9 @@ export default class Agents extends View {
           .gap(4)
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
+          .tooltip(railTooltip(a))
           .on_click(() => run("pane.focus", { pane: a.pane }))
-          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
+          .child(h_flex().flex_1().min_w(0).justify_end().child(icon(a.program, 15, t.foreground) ?? div().whitespace_nowrap().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1))))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
       const when = this.since(a);
@@ -267,6 +295,7 @@ export default class Agents extends View {
         .when(a.focused, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
+        .when(Boolean(rowTooltip(a, more, machine)), (el) => el.tooltip(rowTooltip(a, more, machine)))
         .on_hover((on, cx) => {
           if (on) this.hovered = a.address;
           else if (this.hovered === a.address) this.hovered = null;
@@ -274,9 +303,9 @@ export default class Agents extends View {
         })
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
-          .when(subs.length > 0, el => el.on_click((_e, cx) => {
+          .when(subs.length > 0 && !state.forced, el => el.on_click((_e, cx) => {
             cx.stop_propagation();
-            this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
+            this.setHelpersFolded(a.address, !state.folded);
             cx.notify();
           })).child(pic)))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
@@ -287,7 +316,7 @@ export default class Agents extends View {
             .child(div().flex_none().child("\u00b7"))
             .child(div().min_w(0).truncate().text_ellipsis_start().child(spaceName)))))
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
-        .when(subs.length > 0, el => el.child(fold(a, subs)))
+        .when(subs.length > 0, el => el.child(fold(a, subs, state)))
         .when(this.hovered === a.address, el => el.child(pin))
         .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, a, byPriority && !isPinned));
@@ -299,7 +328,9 @@ export default class Agents extends View {
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
-      const open = !this.folded.has(g.id);
+      // The Idle section (priority view) starts folded and is remembered; it always shows its chevron.
+      const idleSection = isIdleSection(g.id, byPriority);
+      const open = idleSection ? this.idleOpen : !this.folded.has(g.id);
       const top = topStatus(g.members.map((a) => a.status));
       return h_flex()
         .id(g.id)
@@ -314,15 +345,18 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.text_color(t.foreground))
         .on_click((_e, cx) => {
-          open ? this.folded.add(g.id) : this.folded.delete(g.id);
+          if (idleSection) {
+            this.idleOpen = !open;
+            if (this.persist) localStorage.setItem("idle.open", String(this.idleOpen));
+          } else if (open) this.folded.add(g.id);
+          else this.folded.delete(g.id);
           cx.notify();
         })
         .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
         .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())
-        .when(!open, (el) => el
-          .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
-          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
+        .when(!open && !byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
+        .when(!open || idleSection, (el) => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim)));
     };
     const rows = collapsed
       ? list.flatMap(withKids)
@@ -345,7 +379,7 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+            .child(this.agentsTitle(t, counts))
             .child(
               div()
                 .id("ag-sort")

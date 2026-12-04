@@ -4,6 +4,7 @@ import {
   find, sidebarNarrow, clean, leadPanes, title, kidStatus, duration, trackChanges, rankOf, parseChanged, parsePins,
   buildTree, nestedAddresses, countByTab, urgencyMap, sortByPriority, topStatus, computeLabels,
   machineOf, rowName, groupAgents, pendingPinsAfter, RANK,
+  agentCounts, needsLabel, parseHelperChoices, helpersForced, helpersFolded, pruneHelperChoices, idleOpenFrom, isIdleSection, IDLE_SECTION, rowTooltip, railTooltip,
 } from "../mods/hee-agent-list/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: null, tint: false, tile: null, color: null, shell: false, agent: true, ...o });
@@ -270,4 +271,68 @@ test("urgencyMap: 보조 에이전트의 done은 일하는 부모를 Working 밖
   const kids = [{ address: "k", parent: "t1", state: "live", status: "done" }];
   const u = urgencyMap([agent({ status: "working" })], kids, new Map([["k", "done"]]));
   assert.equal(u.get("t1"), RANK.working);
+});
+
+test("agentCounts / needsLabel: needs는 grouped에서만", () => {
+  const list = [agent({ status: "blocked" }), agent({ address: "t2", status: "blocked" }), agent({ address: "t3", status: "working" })];
+  assert.deepEqual(agentCounts(list, true), { count: 3, needs: 2 });
+  assert.deepEqual(agentCounts(list, false), { count: 3, needs: 0 });
+  assert.deepEqual(agentCounts([], true), { count: 0, needs: 0 });
+  assert.equal(needsLabel(1), "1 needs you");
+  assert.equal(needsLabel(2), "2 need you");
+});
+
+test("parseHelperChoices: 깨진 저장값은 빈 값으로", () => {
+  assert.deepEqual(parseHelperChoices(null), {});
+  assert.deepEqual(parseHelperChoices("{oops"), {});
+  assert.deepEqual(parseHelperChoices("[1]"), {});
+  assert.deepEqual(parseHelperChoices('{"t1":true,"t2":false}'), { t1: true, t2: false });
+});
+
+test("helpersFolded: 저장된 선택 > 레이아웃 옵션, blocked 하위는 접을 수 없다", () => {
+  assert.equal(helpersFolded({ choice: undefined, option: "show", forced: false }), false);
+  assert.equal(helpersFolded({ choice: undefined, option: undefined, forced: false }), false);
+  assert.equal(helpersFolded({ choice: undefined, option: "folded", forced: false }), true);
+  assert.equal(helpersFolded({ choice: false, option: "folded", forced: false }), false);
+  assert.equal(helpersFolded({ choice: true, option: "show", forced: false }), true);
+  assert.equal(helpersFolded({ choice: true, option: "folded", forced: true }), false);
+  assert.equal(helpersFolded({ choice: undefined, option: "folded", forced: true }), false);
+});
+
+test("helpersForced: 하위 에이전트가 blocked(error 포함)이면 강제로 펼침", () => {
+  const subs = (...ks) => ks.map((t) => ({ t, lines: [] }));
+  const k = (address, status) => ({ address, status });
+  assert.equal(helpersForced(subs(k("a", "working"), k("b", "idle")), new Map()), false);
+  assert.equal(helpersForced(subs(k("a", "working"), k("b", "error")), new Map()), true);
+  assert.equal(helpersForced(subs(k("a", "idle")), new Map([["a", "blocked"]])), true);
+  assert.equal(helpersForced([], new Map()), false);
+});
+
+test("pruneHelperChoices: 사라졌고 age 기록도 없는 주소만 지운다; 입력 불변", () => {
+  const choices = { live: true, aged: false, gone: true };
+  const r = pruneHelperChoices(choices, new Set(["live"]), { aged: { s: "idle", at: 1 } });
+  assert.deepEqual(r, { choices: { live: true, aged: false }, dirty: true });
+  assert.deepEqual(choices, { live: true, aged: false, gone: true });
+  const same = pruneHelperChoices(choices, new Set(["live", "aged", "gone"]), {});
+  assert.equal(same.dirty, false);
+  assert.equal(same.choices, choices);
+});
+
+test("Idle 구역: priority에서만, 저장된 true만 열린 상태", () => {
+  assert.equal(IDLE_SECTION, "sec-1");
+  assert.equal(isIdleSection("sec-1", true), true);
+  assert.equal(isIdleSection("sec-1", false), false);
+  assert.equal(isIdleSection("sec-2", true), false);
+  assert.equal(isIdleSection("pinned", true), false);
+  assert.equal(idleOpenFrom(null), false);
+  assert.equal(idleOpenFrom("false"), false);
+  assert.equal(idleOpenFrom("true"), true);
+});
+
+test("rowTooltip / railTooltip", () => {
+  const a = agent({ space_name: "app", tab_name: "2" });
+  assert.equal(rowTooltip(a, "fix bug", "vps"), "app · fix bug · vps");
+  assert.equal(rowTooltip(a, null, null), "app");
+  assert.equal(rowTooltip(agent({ space_name: "" }), null, null), "");
+  assert.equal(railTooltip(a), "app · 2");
 });
