@@ -80,3 +80,39 @@ export function fmtAge(sec) {
   if (h < 24) return `${h}시간 전`;
   return `${Math.floor(h / 24)}일 전`;
 }
+
+// Antigravity 그룹 id 접두어 → 바에 표시할 짧은 이름.
+export const AGY_GROUP_LABEL = { gemini: "Gemini", "3p": "Claude/GPT" };
+
+// agy가 없거나(AGY_SCRIPT가 NO_AGY 출력) 로그인하지 않았으면(sign in 안내) true. 이때는 Antigravity 묶음을 바로 숨긴다.
+export const AGY_MISSING = "NO_AGY";
+export function agyUnavailable(out) {
+  const s = String(out ?? "");
+  return s.trim() === AGY_MISSING || /sign in/i.test(s);
+}
+
+// `agy usage --json` 출력 파서. nowSec: 현재 시각(초).
+// remaining_fraction(남은 비율)을 Claude와 같은 "사용률(%)"로 바꾼다.
+// reset_time이 1970(아직 쓰지 않아 창이 시작되지 않음)이면 left는 null, 지났으면 { pct: null, left: null }.
+// 반환: [{ id, label, d7, h5 }] (그룹 순서 유지), 읽을 그룹이 없으면 null.
+export function parseAgyUsage(text, nowSec) {
+  const j = JSON.parse(text);
+  const groups = j?.command?.data?.groups;
+  if (!Array.isArray(groups)) return null;
+  const one = (b) => {
+    if (!b || typeof b.remaining_fraction !== "number") return null;
+    const resets = Math.floor((Date.parse(b.reset_time ?? "") || 0) / 1000);
+    if (resets > 0 && resets <= nowSec) return { pct: null, left: null };
+    return { pct: (1 - b.remaining_fraction) * 100, left: resets > 0 ? resets - nowSec : null };
+  };
+  const out = [];
+  for (const g of groups) {
+    const buckets = Array.isArray(g?.buckets) ? g.buckets : [];
+    const find = (win) => buckets.find((b) => b?.window === win);
+    const id = String(find("weekly")?.id ?? find("5h")?.id ?? "").replace(/-(weekly|5h)$/, "");
+    const d7 = one(find("weekly")), h5 = one(find("5h"));
+    if (!d7 && !h5) continue;
+    out.push({ id, label: AGY_GROUP_LABEL[id] ?? String(g?.name ?? id), d7, h5 });
+  }
+  return out.length ? out : null;
+}

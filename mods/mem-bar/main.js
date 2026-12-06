@@ -2,7 +2,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, exec, settings, readTextFile, home, openOverlay, shared, setShared, props } from "herdr";
 import { renderMenu } from "./menu.js";
-import { parseRate, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, memLabel, memTooltip } from "./logic.js";
+import { parseRate, parseAgyUsage, agyUnavailable, AGY_MISSING, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, memLabel, memTooltip } from "./logic.js";
 
 // macOS memory, computed like Activity Monitor's "Memory Used":
 // app memory (internal - purgeable) + wired + compressed.
@@ -19,6 +19,14 @@ const BLUE = { pill: "#60a5fa4d", hot: "#ef4444" };
 // Usage percent is a pill: the group color as background; theme text on it (white on the red hot state).
 const PILL_HOT_TEXT = "#ffffff";
 
+// Antigravity quota from `agy usage --json` (a network call, ~4s), so polled less often than the 5s refresh.
+// PATH includes ~/.local/bin because herdr's exec environment may not have the login shell PATH.
+// stderr is merged so a "Please sign in" error reaches agyUnavailable().
+const AGY_SCRIPT = `PATH="$HOME/.local/bin:$PATH"; command -v agy >/dev/null || { echo ${AGY_MISSING}; exit 0; }; agy usage --json 2>&1 </dev/null`;
+const AGY_EVERY_MS = 60000;
+// Violet family: Antigravity reads as its own group, apart from blue Claude and orange RAM.
+const VIOLET = { pill: "#a78bfa4d", hot: "#ef4444" };
+
 // props { menu: true }로 열린 인스턴스는 사용량 영역의 우클릭 팝업이고(menu.js), 그 외는 바다.
 export default class MemBar extends View {
   init(_props, cx) {
@@ -31,9 +39,14 @@ export default class MemBar extends View {
     }
     this.mem = null;
     this.rate = null;
+    this.agy = null;
+    this.agyAt = null;
+    this.agyBusy = false;
     this.refreshNonce = null;
     this.refresh(cx);
+    this.refreshAgy(cx);
     cx.timer.every(5000, (cx) => this.refresh(cx));
+    cx.timer.every(AGY_EVERY_MS, (cx) => this.refreshAgy(cx));
   }
 
   // 팝업이 닫힐 때 1초 타이머(Task)를 취소한다.
@@ -56,16 +69,39 @@ export default class MemBar extends View {
     });
   }
 
+  refreshAgy(cx) {
+    if (this.agyBusy) return;
+    this.agyBusy = true;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec("/bin/sh", ["-c", AGY_SCRIPT], { timeout: 20000 });
+        // Not installed or not signed in: hide the group at once instead of keeping the last value.
+        if (agyUnavailable(r.stdout)) { this.agy = null; this.agyAt = null; }
+        else {
+          this.agy = parseAgyUsage(r.stdout, Date.now() / 1000);
+          this.agyAt = this.agy ? Date.now() / 1000 : null;
+        }
+      } catch (_e) {
+        // Keep the last good value on a transient failure; drop it only once it is stale (over 10 min).
+        if (this.agyAt && Date.now() / 1000 - this.agyAt > 600) { this.agy = null; this.agyAt = null; }
+      } finally {
+        this.agyBusy = false;
+      }
+      cx.notify();
+    });
+  }
+
   render(cx) {
     if (props()?.menu) return renderMenu(this.handle);
     // A "새로고침" click in the menu popup (this mod with props { menu: true }) arrives through shared state.
     const req = shared("mem-bar.refresh");
-    if (req && req.nonce !== this.refreshNonce) { this.refreshNonce = req.nonce; setShared("mem-bar.refresh", null); this.refresh(cx); }
+    if (req && req.nonce !== this.refreshNonce) { this.refreshNonce = req.nonce; setShared("mem-bar.refresh", null); this.refresh(cx); this.refreshAgy(cx); }
     const t = theme();
     const m = this.mem;
     let bar = h_flex().size_full().px(14).gap(10).items_center().justify_end().bg(t.chrome).font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).text_color(t.muted);
-    // Left to right: Claude, RAM, with a divider between groups that are shown.
+    // Left to right: Antigravity, Claude, RAM, with a divider between groups that are shown.
     const groups = [];
+    if (this.agy) groups.push(this.agyGroup(this.agy, t));
     if (this.rate) groups.push(this.rateGroup(this.rate, t));
     if (m) groups.push(this.memGroup(m, t));
     groups.forEach((g, i) => {
@@ -97,6 +133,23 @@ export default class MemBar extends View {
       })
       .child(div().text_color(t.foreground).child("Claude"))
       .child(item("주간", r.d7)).child(div().text_color(t.dim).child("·")).child(item("5시간", r.h5));
+  }
+
+  // Antigravity groups (Gemini, Claude/GPT), each with 주간 · 5시간. Right-click refreshes like the Claude group.
+  agyGroup(groups, t) {
+    const item = (label, w) => this.usageItem(label, w, t, VIOLET);
+    let g = h_flex().id("agy-usage").gap(10).items_center()
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "mem-bar", kind: "popup", at: "pointer", width: 220, height: 60, props: { menu: true, updatedAt: this.agyAt, account: "Antigravity" } });
+      });
+    groups.forEach((x, i) => {
+      if (i > 0) g = g.child(div().w(1).h(10).mx(2).bg(t.border));
+      // "AG" prefix on each group name so Antigravity's Claude/GPT reads apart from Claude Code's own usage.
+      g = g.child(div().text_color(t.foreground).child(`AG ${x.label}`))
+        .child(item("주간", x.d7)).child(div().text_color(t.dim).child("·")).child(item("5시간", x.h5));
+    });
+    return g;
   }
 
   memGroup(m, t) {
