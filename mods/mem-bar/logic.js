@@ -44,17 +44,30 @@ export const fmtGb = (bytes) => (bytes / 1024 ** 3).toFixed(1).padStart(4);
 export function parseMem(out) {
   const [total, page, internal, level] = out.split("\n").slice(0, 4).map(Number);
   const stat = (name) => Number((out.match(new RegExp(name + ":\\s+(\\d+)")) ?? [])[1] ?? 0);
-  const used = (internal - stat("Pages purgeable") + stat("Pages wired down") + stat("Pages occupied by compressor")) * page;
+  const app = (internal - stat("Pages purgeable")) * page;
+  const wired = stat("Pages wired down") * page;
+  const compressed = stat("Pages occupied by compressor") * page;
+  const used = app + wired + compressed;
   if (!total || !page || !Number.isFinite(used)) return null;
-  return { used, total, pressure: PRESSURE[level] ?? "unknown" };
+  return { used, total, app, wired, compressed, pressure: PRESSURE[level] ?? "unknown" };
+}
+
+// RAM 호버 툴팁: 사용/전체, 내역(앱·와이어드·압축), 메모리 압력.
+export function memTooltip(m) {
+  const gb = (b) => (b / 1024 ** 3).toFixed(1);
+  const pct = Math.round(clampRatio(m.used / m.total) * 100);
+  return [
+    `메모리 사용 ${gb(m.used)} / ${gb(m.total)} GB (${pct}%)`,
+    `앱 ${gb(m.app)} · 와이어드 ${gb(m.wired)} · 압축 ${gb(m.compressed)} GB`,
+    `Pressure ${m.pressure}`,
+  ].join("\n");
 }
 
 export function memLabel(m) {
   const ratio = clampRatio(m.used / m.total);
-  return `RAM ${fmtGb(m.used)} / ${fmtGb(m.total)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
+  return `${fmtGb(m.used)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
 }
 
-export const pressureLabel = (pressure) => `Pressure ${pressure.padEnd(8)}`;
 
 // 캐시 파일이 갱신된 지 얼마나 됐는지(초 단위 나이): N초 전 · N분 전 · N시간 전 · N일 전
 export function fmtAge(sec) {
