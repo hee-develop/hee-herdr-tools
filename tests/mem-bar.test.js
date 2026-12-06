@@ -145,3 +145,44 @@ test("fmtAge: null/비유한수는 빈 문자열, 음수는 0으로 취급", () 
   assert.equal(fmtAge(Infinity), "");
   assert.equal(fmtAge(-5), "0초 전");
 });
+
+import { parseAgyUsage, agyUnavailable } from "../mods/mem-bar/logic.js";
+
+test("agyUnavailable: 미설치·미로그인이면 true", () => {
+  assert.equal(agyUnavailable("NO_AGY\n"), true);
+  assert.equal(agyUnavailable("Error: Please sign in to view account usage. Launch the CLI without arguments to sign in."), true);
+  assert.equal(agyUnavailable('{"status":"SUCCESS"}'), false);
+  assert.equal(agyUnavailable(""), false); // 빈 출력은 일시 실패로 본다
+  assert.equal(agyUnavailable(undefined), false);
+});
+
+const agy = (groups) => JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: { groups } } });
+const iso = (sec) => new Date(sec * 1000).toISOString();
+
+test("parseAgyUsage: 남은 비율을 사용률(%)로, 그룹 이름은 짧게", () => {
+  const r = parseAgyUsage(agy([
+    { name: "Gemini Models", buckets: [
+      { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: iso(NOW + 86400) },
+      { id: "gemini-5h", window: "5h", remaining_fraction: 0.1, reset_time: iso(NOW + 600) },
+    ] },
+    { name: "Claude and GPT models", buckets: [
+      { id: "3p-weekly", window: "weekly", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+      { id: "3p-5h", window: "5h", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+    ] },
+  ]), NOW);
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0], { id: "gemini", label: "Gemini", d7: { pct: 25, left: 86400 }, h5: { pct: 90, left: 600 } });
+  // 1970 리셋 시각 = 아직 창이 시작되지 않음: 0%, 남은 시간 없음
+  assert.deepEqual(r[1], { id: "3p", label: "Claude/GPT", d7: { pct: 0, left: null }, h5: { pct: 0, left: null } });
+});
+
+test("parseAgyUsage: 지난 리셋, 모르는 그룹, 빈 값", () => {
+  const r = parseAgyUsage(agy([
+    { name: "New Group", buckets: [{ id: "new-5h", window: "5h", remaining_fraction: 0.5, reset_time: iso(NOW - 1) }] },
+    { name: "Broken", buckets: [{ id: "x-5h", window: "5h", remaining_fraction: "half" }] },
+  ]), NOW);
+  assert.deepEqual(r, [{ id: "new", label: "New Group", d7: null, h5: { pct: null, left: null } }]);
+  assert.equal(parseAgyUsage(agy([]), NOW), null);
+  assert.equal(parseAgyUsage(JSON.stringify({ status: "ERROR" }), NOW), null);
+  assert.throws(() => parseAgyUsage("not json", NOW));
+});
