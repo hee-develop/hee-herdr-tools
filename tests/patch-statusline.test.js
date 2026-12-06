@@ -143,7 +143,7 @@ test("알 수 없는 옵션은 종료코드 2", () => {
   } finally { f.cleanup(); }
 });
 
-test("선택 설치에서 상태줄 패치는 명시적으로 요청하고 미리 볼 수 있다", { skip: !(hasJq && hasRsync) }, (t) => {
+test("usage-bar를 설치하면 상태줄을 자동 패치하고, 끄거나 미리 볼 수 있다", { skip: !(hasJq && hasRsync) }, (t) => {
   const f = fixture();
   t.after(f.cleanup);
   const main = join(f.home, ".config", "herdr-app");
@@ -152,7 +152,7 @@ test("선택 설치에서 상태줄 패치는 명시적으로 요청하고 미�
   mkdirSync(second);
   const args = ["--only", "branch-switch,usage-bar"];
 
-  const preview = install(f.home, ...args, "--patch-statusline", "--dry-run");
+  const preview = install(f.home, ...args, "--dry-run");
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(preview.stdout, /\+\s+account=/);
   assert.deepEqual(readdirSync(main), []);
@@ -165,7 +165,7 @@ test("선택 설치에서 상태줄 패치는 명시적으로 요청하고 미�
   mkdirSync(dirname(unselected), { recursive: true });
   writeFileSync(unselected, "local version");
 
-  const ordinary = install(f.home, ...args);
+  const ordinary = install(f.home, ...args, "--no-patch-statusline");
   assert.equal(ordinary.status, 0, ordinary.stderr);
   assert.equal(readFileSync(f.target, "utf8"), ORIGINAL);
   assert.deepEqual(readdirSync(mainMods).sort(), ["branch-switch", "git-graph", "mem-bar"]);
@@ -174,14 +174,68 @@ test("선택 설치에서 상태줄 패치는 명시적으로 요청하고 미�
   assert.equal(readlinkSync(join(second, "mods", "mem-bar")), join(mainMods, "mem-bar"));
   assert.equal(existsSync(join(main, "layouts")), false);
 
-  const installed = install(f.home, ...args, "--patch-statusline");
+  // usage-bar가 없는 선택 설치는 상태줄을 건드리지 않는다
+  assert.equal(install(f.home, "--only", "branch-switch").status, 0);
+  assert.equal(readFileSync(f.target, "utf8"), ORIGINAL);
+
+  const installed = install(f.home, ...args);
   assert.equal(installed.status, 0, installed.stderr);
   assert.equal(run(f.home, "--check").status, 0);
   const saved = backups(f.home);
   assert.equal(saved.length, 1);
   assert.equal(readFileSync(saved[0], "utf8"), ORIGINAL);
-  assert.equal(install(f.home, ...args, "--patch-statusline").status, 0);
+  assert.equal(install(f.home, ...args).status, 0);
   assert.deepEqual(backups(f.home), saved);
+});
+
+// 캐시 기록이 없는 상태줄(settings.json 의 statusLine.command 가 가리킴)에는 input=$(cat) 뒤에 블록 전체를 넣는다.
+const NO_CACHE = String.raw`#!/bin/bash
+input=$(cat)
+model=$(echo "$input" | jq -r '.model.display_name')
+echo "$model"
+`;
+
+function settingsFixture(content, command = "~/.claude/statusline.sh") {
+  const f = fixture();
+  const target = join(f.home, ".claude", "statusline.sh");
+  writeFileSync(target, content);
+  writeFileSync(join(f.home, ".claude", "settings.json"), JSON.stringify({ statusLine: { type: "command", command } }));
+  return { ...f, target };
+}
+
+test("settings.json 의 상태줄에 캐시 기록 블록을 새로 넣는다", { skip: !hasJq }, () => {
+  const f = settingsFixture(NO_CACHE);
+  try {
+    assert.equal(run(f.home, "--check").status, 1);
+    const r = run(f.home);
+    assert.equal(r.status, 0, r.stderr);
+    const out = readFileSync(f.target, "utf8");
+    assert.ok(out.startsWith("#!/bin/bash\ninput=$(cat)\n\n# usage-bar"));
+    assert.ok(out.endsWith(`echo "$model"\n`));
+    assert.match(out, /rate-limits\.json/);
+    assert.equal(run(f.home, "--check").status, 0);
+    // 기본 경로(statusline-command.sh)는 건드리지 않는다
+    assert.equal(readFileSync(join(f.home, ".claude", "statusline-command.sh"), "utf8"), ORIGINAL);
+
+    // 패치된 상태줄을 실행하면 캐시가 생긴다
+    const now = Math.floor(Date.now() / 1000);
+    const input = JSON.stringify({ model: { display_name: "m" }, rate_limits: { five_hour: { used_percentage: 3, resets_at: now + 60 } } });
+    const ran = spawnSync("bash", [f.target], { input, env: { ...process.env, HOME: f.home, CLAUDE_CONFIG_DIR: f.home }, encoding: "utf8" });
+    assert.equal(ran.status, 0, ran.stderr);
+    const cache = JSON.parse(readFileSync(join(f.home, ".claude", "state", "rate-limits.json"), "utf8"));
+    assert.equal(cache.five_hour.used_percentage, 3);
+    assert.equal(cache.account, null);
+  } finally { f.cleanup(); }
+});
+
+test("input=$(cat) 줄이 없거나 rate-limits.json 을 다르게 다루면 고치지 않는다", { skip: !hasJq }, () => {
+  for (const content of ["#!/bin/bash\necho hi\n", "#!/bin/bash\ninput=$(cat)\ncat ~/.claude/state/rate-limits.json\n"]) {
+    const f = settingsFixture(content);
+    try {
+      assert.equal(run(f.home).status, 2);
+      assert.equal(readFileSync(f.target, "utf8"), content);
+    } finally { f.cleanup(); }
+  }
 });
 
 test("알 수 없는 선택이나 패치할 수 없는 상태줄은 설치 전에 거부한다", { skip: !(hasJq && hasRsync) }, (t) => {

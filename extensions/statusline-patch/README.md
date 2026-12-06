@@ -1,6 +1,11 @@
 # statusline-patch
 
-Claude Code 상태줄 스크립트가 `rate-limits.json` 캐시에 계정(`account`)을 함께 기록하도록 고치는 스크립트입니다. `mods/mem-bar`의 계정 표시가 이 값에 의존합니다.
+Claude Code 상태줄 스크립트가 `rate-limits.json` 캐시를 계정(`account`)과 함께 기록하도록 고치는 스크립트입니다. `mods/mem-bar`의 Claude 사용량·계정 표시가 이 캐시에 의존합니다.
+
+대상 스크립트는 `HEE_STATUSLINE_TARGET` → `~/.claude/settings.json`의 `statusLine.command`(인자 없는 스크립트 경로) → `~/.claude/statusline-command.sh` 순으로 정합니다.
+
+- 캐시 기록 블록이 이미 있으면(예전 형태) `account` 기록만 더합니다.
+- 캐시 기록이 아예 없으면 `input=$(cat)` 줄 바로 뒤에 블록 전체를 넣습니다. 그 줄이 없거나 `rate-limits.json`을 다른 형태로 다루면 고치지 않고 종료코드 2로 멈춥니다.
 
 ## 무엇을 하나
 
@@ -10,10 +15,10 @@ Claude Code 상태줄 스크립트가 `rate-limits.json` 캐시에 계정(`accou
 
 ## 설치
 
-설치 명령에 `--patch-statusline`을 붙이면 mod와 함께 적용됩니다. `usage-bar`만 설치하면서 패치를 적용하려면 다음과 같이 실행합니다.
+`usage-bar`(mem-bar)를 설치하면 자동으로 적용됩니다. 적용할 수 없으면 경고만 하고 설치는 계속합니다. 끄려면 `--no-patch-statusline`, `usage-bar` 없이 적용하려면 `--patch-statusline`을 붙입니다.
 
 ```sh
-sh scripts/hee-herdr-tools.sh install --only usage-bar --patch-statusline
+sh scripts/hee-herdr-tools.sh install --only usage-bar
 ```
 
 패치만 적용하거나 결과를 확인하려면 아래 명령을 사용합니다.
@@ -31,9 +36,9 @@ sh extensions/statusline-patch/patch-statusline.sh             # 적용 (적용 
 
 ## 요구 사항
 
-- `~/.claude/statusline-command.sh`가 있고, 캐시를 기록하는 `jq` 블록이 이 스크립트가 아는 형태여야 합니다.
+- 상태줄 스크립트가 있고, 캐시 기록 블록이 이 스크립트가 아는 형태이거나 `input=$(cat)` 줄이 있어야 합니다.
 - 패치된 상태줄이 계정을 읽을 때 `jq`를 씁니다.
 
 ## 되돌리기
 
-적용 직전의 파일이 `~/.local/state/hee-herdr-tools/backup/<타임스탬프>/statusline-command.sh`에 있습니다. 그 파일로 `~/.claude/statusline-command.sh`를 덮어쓰면 됩니다.
+적용 직전의 파일이 `~/.local/state/hee-herdr-tools/backup/<타임스탬프>/<원래 파일 이름>`에 있습니다. 그 파일로 상태줄 스크립트를 덮어쓰면 됩니다.

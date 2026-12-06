@@ -1,6 +1,6 @@
 #!/bin/sh
 # hee-herdr-tools: 저장소(원본) <-> herdr 홈 설치·동기화.
-#   status | install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--patch-statusline]
+#   status | install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--no-patch-statusline]
 #   capture [--dry-run] [--force]
 # 대상 루트는 HEE_HERDR_TOOLS_HOME(기본 $HOME)으로 바꿀 수 있다.
 set -eu
@@ -23,7 +23,8 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 BACKUP=$BACKUP_ROOT/$STAMP
 DRY=0; SKIP_NOTIFY=0; FORCE=0
 ONLY=
-PATCH_STATUSLINE=0
+# auto: usage-bar(mem-bar)를 설치할 때 상태줄 패치 / 1: 항상 / 0: 하지 않음
+PATCH_STATUSLINE=auto
 
 die() { echo "오류: $*" >&2; exit 2; }
 say() { echo "$*"; }
@@ -33,12 +34,13 @@ usage() {
   cat <<USAGE
 사용법: sh scripts/hee-herdr-tools.sh <status|install|capture> [옵션]
   status                                저장소와 설치본의 차이 표시 (차이 있으면 종료코드 1)
-  install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--patch-statusline]
+  install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--no-patch-statusline]
     기본은 전체 설치. --only를 지정하면 나열한 항목만 설치 (기존 미선택 항목 유지).
     mod: $(repo_mods | paste -s -d ' ' -)
     기타: layout herdr-window notify-helper (usage-bar는 mem-bar의 별칭)
     system-notify를 선택하면 notify-helper도 설치 (--skip-notify로 제외).
-    --patch-statusline: Claude Code 상태줄에 계정 기록 추가 (기존 스크립트 백업).
+    usage-bar를 설치하면 Claude Code 상태줄이 사용량 캐시를 쓰도록 자동 패치 (기존 스크립트 백업).
+    --no-patch-statusline: 상태줄 패치를 하지 않음. --patch-statusline: usage-bar 없이도 패치.
   capture [--dry-run] [--force]         홈 -> 저장소 역복사 (저장소가 깨끗해야 함)
 환경변수: HEE_HERDR_TOOLS_HOME (기본 \$HOME)
 USAGE
@@ -198,17 +200,28 @@ cmd_install() {
   if [ "$DRY" = 1 ]; then say "[dry-run] 실제로는 쓰지 않습니다"; fi
   patch=$REPO/extensions/statusline-patch/patch-statusline.sh
   patch_needed=0
-  if [ "$PATCH_STATUSLINE" = 1 ]; then
-    command -v jq >/dev/null || die "상태줄 패치에는 jq가 필요합니다"
-    if [ "$DRY" = 1 ]; then
-      sh "$patch" --dry-run
+  # auto(기본): usage-bar가 사용량을 읽으려면 상태줄이 캐시를 써야 하므로 mem-bar를 설치할 때 함께 패치한다.
+  # auto에서 패치할 수 없으면(jq·상태줄 없음, 알 수 없는 형태) 경고만 하고 설치는 계속한다.
+  patch_mode=$PATCH_STATUSLINE
+  if [ "$patch_mode" = auto ]; then
+    if selected mem-bar; then patch_mode=auto-on; else patch_mode=0; fi
+  fi
+  if [ "$patch_mode" != 0 ]; then
+    if ! command -v jq >/dev/null; then
+      [ "$patch_mode" = 1 ] && die "상태줄 패치에는 jq가 필요합니다"
+      say "경고: jq가 없어 상태줄 패치를 건너뜁니다. usage-bar에 Claude 사용량이 표시되지 않습니다."
+    elif [ "$DRY" = 1 ]; then
+      sh "$patch" --dry-run || { [ "$patch_mode" = 1 ] && exit 2; say "경고: 상태줄 패치를 적용할 수 없습니다(위 메시지 참고)."; }
     else
       patch_status=0
       sh "$patch" --check || patch_status=$?
       case "$patch_status" in
         0) ;;
         1) patch_needed=1 ;;
-        *) exit "$patch_status" ;;
+        *)
+          [ "$patch_mode" = 1 ] && exit "$patch_status"
+          say "경고: 상태줄 패치를 적용할 수 없어 건너뜁니다(위 메시지 참고). usage-bar에 Claude 사용량이 표시되지 않습니다."
+          ;;
       esac
     fi
   fi
@@ -318,6 +331,10 @@ while [ "$#" -gt 0 ]; do
     --patch-statusline)
       [ "$SUB" = install ] || die "--patch-statusline은 install에서 사용할 수 있습니다"
       PATCH_STATUSLINE=1
+      ;;
+    --no-patch-statusline)
+      [ "$SUB" = install ] || die "--no-patch-statusline은 install에서 사용할 수 있습니다"
+      PATCH_STATUSLINE=0
       ;;
     -h|--help) usage; exit 0 ;;
     *) die "알 수 없는 옵션: $1" ;;
