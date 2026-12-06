@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseRate, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, fmtGb, memLabel, pressureLabel, HOT_PERCENT, fmtAge } from "../mods/mem-bar/logic.js";
+import { parseRate, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, fmtGb, memLabel, memTooltip, HOT_PERCENT, fmtAge } from "../mods/mem-bar/logic.js";
 
 const NOW = 1_800_000_000; // 초
 
@@ -100,6 +100,7 @@ test("parseMem: 사용량 = (internal - purgeable + wired + compressed) * page",
   const m = parseMem(out);
   assert.equal(m.total, 17179869184);
   assert.equal(m.used, (1000 - 100 + 200 + 300) * 16384);
+  assert.deepEqual([m.app, m.wired, m.compressed], [900 * 16384, 200 * 16384, 300 * 16384]);
   assert.equal(m.pressure, "normal");
   assert.equal(parseMem(`1\n1\n0\n2\n`).pressure, "warning");
   assert.equal(parseMem(`${17179869184}\n16384\n1000\n4\n${VM}`).pressure, "critical");
@@ -113,14 +114,15 @@ test("parseMem: 잘못된 출력은 null", () => {
   assert.equal(parseMem("abc\n16384\n1\n1\n"), null); // NaN
 });
 
-test("fmtGb / memLabel / pressureLabel", () => {
+test("fmtGb / memLabel / memTooltip", () => {
   assert.equal(fmtGb(1024 ** 3), " 1.0");
   assert.equal(fmtGb(12.34 * 1024 ** 3), "12.3");
-  assert.equal(memLabel({ used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }), "RAM  8.0 / 16.0 GB (50%)");
-  assert.equal(memLabel({ used: 20 * 1024 ** 3, total: 16 * 1024 ** 3 }), "RAM 20.0 / 16.0 GB (100%)"); // 비율은 100%로 제한
-  assert.equal(memLabel({ used: 0, total: 16 * 1024 ** 3 }), "RAM  0.0 / 16.0 GB ( 0%)");
-  assert.equal(pressureLabel("normal"), "Pressure normal  ");
-  assert.equal(pressureLabel("critical"), "Pressure critical");
+  assert.equal(memLabel({ used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }), " 8.0 GB (50%)");
+  assert.equal(memLabel({ used: 20 * 1024 ** 3, total: 16 * 1024 ** 3 }), "20.0 GB (100%)"); // 비율은 100%로 제한
+  assert.equal(memLabel({ used: 0, total: 16 * 1024 ** 3 }), " 0.0 GB ( 0%)");
+  const G = 1024 ** 3;
+  assert.equal(memTooltip({ used: 12 * G, total: 16 * G, app: 8 * G, wired: 2.5 * G, compressed: 1.5 * G, pressure: "warning" }),
+    "메모리 사용 12.0 / 16.0 GB (75%)\n앱 8.0 · 와이어드 2.5 · 압축 1.5 GB\nPressure warning");
 });
 
 test("fmtAge: 초/분/시간/일 경계", () => {
