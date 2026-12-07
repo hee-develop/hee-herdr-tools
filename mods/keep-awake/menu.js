@@ -1,4 +1,4 @@
-// keep-awake 우클릭 팝업 화면: 상태 머리말, 시간 선택지, "디스플레이 꺼짐 허용", "끄기".
+// keep-awake 우클릭 팝업 화면: 상태 머리말, 시간 선택지, "디스플레이 꺼짐 허용", "지금 화면 끄기", "끄기".
 // props { menu: true, active, until, allowDisplaySleep }. until은 끝나는 시각(초), null이면 무기한.
 // 여기서는 아무것도 실행하지 않는다: 항목을 고르면 shared("keep-awake.request", { nonce, ... })를 쓰고, 바 인스턴스가 처리한다.
 
@@ -36,5 +36,6 @@ export function renderMenu(handle) {
     .child(div().h(MENU.divider).flex().items_center().child(div().w_full().h(1).bg(t.border)))
     .child(row("display", "디스플레이 꺼짐 허용", () => sendRequest({ action: "display", allow: !p.allowDisplaySleep }))
       .when(!!p.allowDisplaySleep, (e) => e.child(div().text_color(t.accent).child("✓"))))
+    .child(row("display-off", "지금 화면 끄기", () => sendRequest({ action: "displayOff" })))
     .when(!!p.active, (e) => e.child(row("stop", "끄기", () => sendRequest({ action: "stop" }))));
 }

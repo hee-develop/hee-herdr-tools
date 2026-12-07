@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { caffeinateArgs, parseStatus, fmtRemain, statusLabel, restartSeconds, menuHeight, MENU, START_SCRIPT, STOP_SCRIPT, STATUS_SCRIPT } from "../mods/keep-awake/logic.js";
+import { caffeinateArgs, parseStatus, fmtRemain, statusLabel, restartSeconds, menuHeight, MENU, DURATIONS, DISPLAY_SLEEP_NOW, START_SCRIPT, STOP_SCRIPT, STATUS_SCRIPT } from "../mods/keep-awake/logic.js";
 
 const NOW = 1_800_000_000; // 초
 
@@ -55,6 +55,14 @@ test("restartSeconds: 남은 시간을 잇고 무기한은 0", () => {
 
 test("menuHeight: 켜져 있으면 \"끄기\" 한 줄만큼 높다", () => {
   assert.equal(menuHeight(true) - menuHeight(false), MENU.item);
+});
+
+test("menuHeight: 꺼져 있을 때도 디스플레이 옵션과 \"지금 화면 끄기\" 두 줄이 있다", () => {
+  assert.equal(menuHeight(false), MENU.pad * 2 + MENU.header + MENU.item * DURATIONS.length + MENU.divider + MENU.item * 2);
+});
+
+test("DISPLAY_SLEEP_NOW: pmset displaysleepnow", () => {
+  assert.deepEqual(DISPLAY_SLEEP_NOW, ["/usr/bin/pmset", ["displaysleepnow"]]);
 });
 
 const canRun = process.platform === "darwin" && fs.existsSync("/usr/bin/caffeinate");

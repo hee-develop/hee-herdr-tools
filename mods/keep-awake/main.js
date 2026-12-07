@@ -2,7 +2,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, exec, settings, home, openOverlay, shared, setShared, props, checking } from "herdr";
 import { renderMenu } from "./menu.js";
-import { STATE_REL, STATUS_SCRIPT, START_SCRIPT, STOP_SCRIPT, caffeinateArgs, parseStatus, statusLabel, restartSeconds, menuHeight } from "./logic.js";
+import { STATE_REL, STATUS_SCRIPT, START_SCRIPT, STOP_SCRIPT, caffeinateArgs, parseStatus, statusLabel, restartSeconds, menuHeight, DISPLAY_SLEEP_NOW } from "./logic.js";
 
 const PREF = "keep-awake.allowDisplaySleep";
 const REQUEST = "keep-awake.request";
@@ -77,6 +77,9 @@ export default class KeepAwake extends View {
     else if (req.action === "display") {
       setShared(PREF, !!req.allow);
       if (this.state) this.start(restartSeconds(this.state), !!req.allow, cx);
+    } else if (req.action === "displayOff") {
+      // 팝업이 닫힌 뒤 바 인스턴스에서 실행한다. 실패해도 바 상태와는 무관하므로 무시한다.
+      cx.spawn(async () => { try { await exec(...DISPLAY_SLEEP_NOW, { timeout: 4000 }); } catch (_e) { /* 무시 */ } });
     }
   }
 
