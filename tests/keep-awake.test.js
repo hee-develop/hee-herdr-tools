@@ -53,7 +53,7 @@ test("restartSeconds: 남은 시간을 잇고 무기한은 0", () => {
   assert.equal(restartSeconds({ left: 0.2 }), 1);
 });
 
-test("menuHeight: 켜져 있으면 \"끄기\" 한 줄만큼 높다", () => {
+test("menuHeight: 켜져 있으면 \"잠자기 방지 끄기\" 한 줄만큼 높다", () => {
   assert.equal(menuHeight(true) - menuHeight(false), MENU.item);
 });
 

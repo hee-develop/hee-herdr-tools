@@ -89,7 +89,7 @@ export function restartSeconds(state) {
   return state?.left != null ? Math.max(1, Math.round(state.left)) : 0;
 }
 
-// 메뉴 팝업 높이(px): 바깥 여백 + 머리말 + 시간 선택지 + 구분선 + 디스플레이 옵션 + "지금 화면 끄기" (+ 켜져 있으면 "끄기").
+// 메뉴 팝업 높이(px): 바깥 여백 + 머리말 + 시간 선택지 + 구분선 + 디스플레이 옵션 + "지금 화면 끄기" (+ 켜져 있으면 "잠자기 방지 끄기").
 // "지금 화면 끄기": 잠자기 방지 상태와 상관없이 디스플레이만 바로 재운다(관리자 권한 불필요).
 export const DISPLAY_SLEEP_NOW = ["/usr/bin/pmset", ["displaysleepnow"]];
 
