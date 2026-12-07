@@ -6,6 +6,8 @@ import { STATE_REL, STATUS_SCRIPT, START_SCRIPT, STOP_SCRIPT, caffeinateArgs, pa
 
 const PREF = "keep-awake.allowDisplaySleep";
 const REQUEST = "keep-awake.request";
+// 켜진 컵의 커피색: 밝은 테마와 어두운 테마 양쪽에서 읽히는 중간 밝기의 갈색.
+const COFFEE = "#a47148";
 
 // props { menu: true }로 열린 인스턴스는 우클릭 팝업이고(menu.js), 그 외는 바 오른쪽 끝의 토글 버튼이다.
 export default class KeepAwake extends View {
@@ -88,13 +90,13 @@ export default class KeepAwake extends View {
     const label = statusLabel(s);
     return h_flex().size_full().pr(14).gap(0).items_center().justify_end().bg(t.chrome).font_family(settings().font_family ?? "JetBrains Mono").text_size(11.5).text_color(t.muted)
       .child(div().w(1).h(14).mr(8).bg(t.border))
-      .child(h_flex().id("keep-awake-button").h(18).px(6).gap(5).items_center().rounded(4).cursor_pointer().hover((e) => e.bg(t.hover))
+      .child(h_flex().id("keep-awake-button").h(18).px(6).gap(7).items_center().rounded(4).cursor_pointer().hover((e) => e.bg(t.hover))
         .tooltip(label).accessibility_label(label)
         // 바 블록이 window_drag 영역이라 눌러도 창 드래그가 시작되지 않게 한다.
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => { if (this.state) this.stop(cx); else this.start(0, pref, cx); })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.openMenu(pref); })
-        .child(svg(s ? "mods/keep-awake/cup-on.svg" : "mods/keep-awake/cup.svg").size(14).text_color(s ? t.accent : t.dim))
+        .child(svg(s ? "mods/keep-awake/cup-on.svg" : "mods/keep-awake/cup.svg").size(14).text_color(s ? COFFEE : t.dim))
         .when(!!s, (e) => e.child(div().text_color(t.muted).child(fmtRemain(s.left)))));
   }
 }
