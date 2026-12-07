@@ -241,7 +241,7 @@
             "mod": "keep-awake"
           },
           "size": {
-            "px": 96
+            "px": 50
           },
           "window_drag": true
         }
