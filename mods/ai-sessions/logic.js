@@ -4,13 +4,12 @@
 // 스크립트 문자열은 String.raw 로 쓰므로 셸의 `${...}`와 백틱은 쓰지 않습니다.
 // 주의: macOS(BSD) stat의 -f 포맷은 `\t` 를 풀어 주지 않으므로 공백으로 구분합니다(경로가 맨 끝).
 
-// 도구 정의: 필터 버튼 순서이기도 합니다. icon은 앱 홈 기준 경로.
+// 도구 정의. icon은 앱 홈 기준 경로.
 export const TOOLS = [
   { key: "claude", label: "Claude", icon: "icons/claude.svg" },
   { key: "codex", label: "Codex", icon: "icons/codex.svg" },
   { key: "agy", label: "agy", icon: "icons/antigravity.svg" },
 ];
-export const FILTERS = ["all", ...TOOLS.map((t) => t.key)];
 
 // 저장 세션 스캔 한도: 최근 DAYS일 안에 수정된 것 중 도구별 최신 N개.
 export const DAYS = 30;
@@ -416,8 +415,65 @@ export function buildRows(items, running, terminals, nowMs) {
   return rows.sort((a, b) => b.mtime - a.mtime || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-export function filterRows(rows, filter) {
-  return filter === "all" || !FILTERS.includes(filter) ? rows : rows.filter((r) => r.tool === filter);
+// 필터(모두 AND). 상태는 shared("ai-sessions.filters")에 이 키들의 문자열 배열로 둔다.
+export const FILTERS_KEY = "ai-sessions.filters";
+export const FILTER_ITEMS = [
+  { key: "running", label: "실행 중" },
+  { key: "notRunning", label: "실행 중이 아님" },
+  { key: "today", label: "오늘 사용함" },
+  { key: "currentSpace", label: "현재 space 폴더" },
+];
+const EXCLUSIVE = { running: "notRunning", notRunning: "running" };
+
+// shared에서 읽은 값을 정리한다: 배열이 아니거나 모르는 값, 중복은 무시하고, 배타 쌍은 먼저 나온 것만 남긴다.
+export function normalizeFilters(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const k of value) {
+    if (!FILTER_ITEMS.some((f) => f.key === k) || out.includes(k) || out.includes(EXCLUSIVE[k])) continue;
+    out.push(k);
+  }
+  return out;
+}
+
+// 키를 켜거나 끈 새 배열. running과 notRunning은 서로 배타라 하나를 켜면 다른 하나가 꺼진다.
+export function toggleFilter(list, key) {
+  const cur = normalizeFilters(list);
+  if (!FILTER_ITEMS.some((f) => f.key === key)) return cur;
+  if (cur.includes(key)) return cur.filter((k) => k !== key);
+  return [...cur.filter((k) => k !== EXCLUSIVE[key]), key];
+}
+
+// 오늘 로컬 0시(ms).
+export function startOfDay(nowMs) {
+  const d = new Date(nowMs);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+// 행 필터(AND). spaceOf(row)는 행의 space id(없으면 null), activeSpaceId는 지금 보는 space.
+export function applyFilters(rows, filters, { now, spaceOf, activeSpaceId }) {
+  const f = new Set(normalizeFilters(filters));
+  if (!f.size) return rows;
+  const today = startOfDay(now);
+  return rows.filter((r) =>
+    (!f.has("running") || Boolean(r.address))
+    && (!f.has("notRunning") || !r.address)
+    && (!f.has("today") || r.mtime >= today)
+    && (!f.has("currentSpace") || (activeSpaceId != null && spaceOf(r) === activeSpaceId)));
+}
+
+// 로컬 시각 "HH:MM"(withSeconds면 "HH:MM:SS", 24시간).
+export function fmtClock(ms, withSeconds = false) {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}${withSeconds ? `:${p(d.getSeconds())}` : ""}`;
+}
+
+// 필터 팝업 메뉴 치수(px): 바깥 여백, 항목 높이, 구분선.
+export const MENU = { pad: 6, item: 26, divider: 9 };
+export function menuHeight() {
+  return MENU.pad * 2 + MENU.item * (FILTER_ITEMS.length + 1) + MENU.divider;
 }
 
 // 이어서 여는 명령(tab.new의 argv).

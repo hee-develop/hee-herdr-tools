@@ -1,14 +1,14 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, checking, exec, home, layout, notify, panes, run, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, exec, home, layout, notify, openOverlay, panes, props, shared, run, spaces, terminals, theme, window } from "herdr";
 import {
-  TOOLS, FILTERS, LIMITS, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
+  TOOLS, LIMITS, FILTERS_KEY, normalizeFilters, applyFilters, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
-  mapRunning, buildRows, filterRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
+  mapRunning, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
+import { renderMenu } from "./menu.js";
 
 const MOD = "ai-sessions";
-const FILTER_KEY = "ai-sessions.filter";
 // 저장 세션을 이 시간보다 오래 읽지 않았으면 다시 보이게 될 때 읽는다.
 const STORED_EVERY_MS = 60000;
 // 이 폭보다 좁으면(접힌 사이드바) 도구 아이콘만 세로로 보여 준다.
@@ -31,7 +31,13 @@ function toolIcon(tool, size) {
 
 // 사이드바 블록 하나로 Claude Code·Codex·Antigravity CLI 세션을 최근순으로 보여 주고, 눌러서 연다(실행 중이면 그 터미널로 이동).
 export default class AiSessions extends View {
+  // props { menu: true }로 열린 인스턴스는 필터 팝업 메뉴이고(menu.js), 그 외는 세션 목록이다.
   init(_props, cx) {
+    if (props()?.menu) {
+      this.handle = cx.focus_handle();
+      this.handle.focus();
+      return;
+    }
     this.byTool = { claude: [], codex: [], agy: [] };
     this.claudeCache = new Map(); // 경로 -> { mtime, rec }
     this.procs = [];
@@ -41,8 +47,7 @@ export default class AiSessions extends View {
     this.loaded = false;
     this.scanningStored = false;
     this.scanningRunning = false;
-    const saved = localStorage.getItem(FILTER_KEY);
-    this.filter = FILTERS.includes(saved) ? saved : "all";
+    this.updatedAt = null; // 저장 세션 스캔이 마지막으로 끝난 시각(ms)
     // herdr-app check는 init을 실제로 실행하므로 외부 프로세스·타이머를 시작하지 않는다.
     if (checking()) return;
     this.pendingStored = false;
@@ -123,6 +128,7 @@ export default class AiSessions extends View {
       if (codex.status === "fulfilled") this.byTool.codex = parseCodex(codex.value.stdout);
       if (agy.status === "fulfilled") this.byTool.agy = parseAgy(agy.value.stdout, Date.now());
       this.loaded = true;
+      this.updatedAt = Date.now();
       this.scanningStored = false;
       cx.notify();
       if (this.pendingStored) {
@@ -155,10 +161,8 @@ export default class AiSessions extends View {
     return selected.map((f) => claudeItem(f, this.claudeCache.get(f.path)?.rec)).filter(Boolean);
   }
 
-  setFilter(filter, cx) {
-    this.filter = filter;
-    localStorage.setItem(FILTER_KEY, filter);
-    cx.notify();
+  openMenu() {
+    openOverlay({ mod: "ai-sessions", kind: "popup", at: "pointer", width: 220, height: menuHeight(), props: { menu: true } });
   }
 
   // 실행 중이면 그 터미널로 이동, 아니면 저장 세션을 새 탭에서 이어서 연다.
@@ -203,31 +207,32 @@ export default class AiSessions extends View {
     });
   }
 
-  header(t, count) {
-    const filterButton = (key, label, icon) => {
-      const selected = this.filter === key;
-      return h_flex().id(`ai-filter-${key}`).h(24).min_w(24).px(icon ? 0 : 5).flex_none().items_center().justify_center().rounded(6)
-        .cursor_pointer().text_size(11).text_color(selected ? t.foreground : t.dim)
-        .when(selected, (el) => el.bg(t.selected)).hover((s) => s.bg(selected ? t.selected : t.hover))
-        .tooltip(label).accessibility_label(label)
-        .on_click((_e, cx) => this.setFilter(key, cx))
-        .child(icon ? toolIcon(key, 14) : label);
-    };
+  header(t, filterCount) {
+    const active = filterCount > 0;
+    const filterButton = h_flex().id("ai-filter").h(24).px(6).gap(3).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
+      .text_size(11).text_color(active ? t.foreground : t.dim)
+      .when(active, (el) => el.bg(t.selected)).hover((s) => s.bg(active ? t.selected : t.hover).text_color(t.foreground))
+      .tooltip("필터").accessibility_label("필터")
+      .on_click(() => this.openMenu())
+      .child(svg("mods/ai-sessions/filter.svg").size(14))
+      .when(active, (el) => el.child(String(filterCount)))
+      .child(svg("mods/workspace-chrome/chevron-down.svg").size(10));
     const refresh = h_flex().id("ai-refresh").size(24).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
       .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip("세션 목록 새로고침").accessibility_label("세션 목록 새로고침")
       .on_click((_e, cx) => { this.scanStored(cx); this.scanRunning(cx); })
       .child(svg("mods/ai-sessions/refresh.svg").size(14).when(this.scanningStored, (el) => el.spin(900)));
     return h_flex().h(32).flex_none().px(8).items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
-      .child(h_flex().gap(6).items_center().child("Sessions")
-        .when(count > 0, (el) => el.child(div().text_color(t.dim).opacity(0.8).child(String(count)))))
+      .child("Sessions")
       .child(h_flex().gap(2).items_center()
-        .child(filterButton("all", "전체", null))
-        .children(TOOLS.map((tool) => filterButton(tool.key, tool.label, tool.icon)))
+        .when(this.updatedAt != null, (el) => el.child(div().id("ai-updated").mr(4).flex_none().text_size(11).text_color(t.dim)
+          .tooltip(`마지막 업데이트 ${fmtClock(this.updatedAt, true)}`).child(fmtClock(this.updatedAt))))
+        .child(filterButton)
         .child(refresh));
   }
 
   render(cx) {
+    if (props()?.menu) return renderMenu(this.handle);
     const t = theme();
     const shown = this.visibleNow();
     if (shown && !this.shown && !checking()) this.onShown(cx);
@@ -240,18 +245,20 @@ export default class AiSessions extends View {
     const termByAddress = new Map(terms.map((x) => [x.address, x]));
     const running = mapRunning(terms, this.procs, this.ppid);
     const now = Date.now();
-    const rows = filterRows(buildRows([...this.byTool.claude, ...this.byTool.codex, ...this.byTool.agy], running, terms, now), this.filter);
+    const all = buildRows([...this.byTool.claude, ...this.byTool.codex, ...this.byTool.agy], running, terms, now);
+    const filters = normalizeFilters(shared(FILTERS_KEY));
+    const activeSpaceId = spaceList.find((s) => s.active)?.id ?? null;
+
+    // 행의 space: 실행 중이면 터미널이 속한 space, 아니면 작업 폴더와 맞는 space.
+    const spaceFor = (row) => row.address
+      ? spaceList.find((s) => s.id === termByAddress.get(row.address)?.labels?.["herdr.space"]) ?? null
+      : pickSpace(spaceList, paneList, row.cwd);
+    const rows = applyFilters(all, filters, { now, spaceOf: (row) => spaceFor(row)?.id ?? null, activeSpaceId });
 
     // 행마다 필요한 live 데이터: 실행 중 상태색, 소속 space 이름.
     const info = (row) => {
       const a = row.address ? agentByAddress.get(row.address) : null;
-      let space = null;
-      if (row.address) {
-        const spaceId = termByAddress.get(row.address)?.labels?.["herdr.space"];
-        space = spaceList.find((s) => s.id === spaceId) ?? null;
-      } else {
-        space = pickSpace(spaceList, paneList, row.cwd);
-      }
+      const space = spaceFor(row);
       const status = a?.status ?? null;
       // idle 색(회색)은 "실행 중" 표시가 묻히므로 accent로 바꾸고, working·blocked·done만 상태색을 쓴다.
       return { status, color: (status && status !== "idle" && t[status]) || t.accent, spaceName: space?.name ?? a?.space_name ?? "" };
@@ -264,15 +271,15 @@ export default class AiSessions extends View {
         this.width = size.width;
         if (was !== this.width < NARROW) cx.notify();
       });
-    const body = narrow ? this.narrowList(t, rows, info, now) : this.wideList(t, rows, info, now);
-    return narrow ? root.child(body) : root.child(this.header(t, rows.length)).child(body);
+    const body = narrow ? this.narrowList(t, rows, info, now) : this.wideList(t, rows, info, now, filters.length > 0);
+    return narrow ? root.child(body) : root.child(this.header(t, filters.length)).child(body);
   }
 
-  wideList(t, rows, info, now) {
+  wideList(t, rows, info, now, filtered) {
     const h = home();
     const list = v_flex().id("ai-sessions-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().mode("hover");
     if (rows.length === 0) {
-      const text = this.loaded ? "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다." : "세션을 불러오는 중입니다.";
+      const text = filtered ? "조건에 맞는 세션이 없습니다." : this.loaded ? "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다." : "세션을 불러오는 중입니다.";
       return list.child(div().px(8).py(6).text_size(12).line_height("18px").text_color(t.dim).child(text));
     }
     return list.children(rows.map((row) => {
@@ -291,7 +298,7 @@ export default class AiSessions extends View {
       } else {
         right = div().flex_none().text_size(11.5).text_color(t.dim).child(fmtAge(now - row.mtime));
       }
-      return v_flex().id(`ai-row-${row.key}`).h(40).px(8).gap(1).flex_none().justify_center().rounded(7)
+      return v_flex().id(`ai-row-${row.key}`).h(44).px(8).gap(1).flex_none().justify_center().rounded(7)
         .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
         .on_click((_e, cx) => this.activate(row, cx))
         .child(h_flex().gap(7).items_center()

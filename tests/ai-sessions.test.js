@@ -7,7 +7,7 @@ import path from "node:path";
 import {
   CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isModShown,
-  mapRunning, buildRows, filterRows, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
+  mapRunning, buildRows, normalizeFilters, toggleFilter, applyFilters, startOfDay, fmtClock, menuHeight, MENU, FILTER_ITEMS, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
 } from "../mods/ai-sessions/logic.js";
 
 const sh = (script, ...args) => execFileSync("/bin/sh", ["-c", script, "ai-sessions", ...args], { encoding: "utf8", maxBuffer: 16 << 20 });
@@ -347,9 +347,6 @@ test("buildRows: 최근순, 실행 중 표시, 저장 기록 없는 실행 중 �
   assert.equal(only({ created_ms: 100 }), 100);
   assert.equal(only({ status_ms: null, created_ms: 100 }), 100);
   assert.equal(only({}), 9000);
-  assert.deepEqual(filterRows(rows, "claude").map((r) => r.key), ["claude:old", "claude:a"]);
-  assert.equal(filterRows(rows, "all").length, 3);
-  assert.equal(filterRows(rows, "bogus").length, 3);
   assert.deepEqual(buildRows([], new Map([["agy:z", "t9"]]), [], 1)[0].title, UNTITLED);
 });
 
@@ -439,4 +436,55 @@ test("isModShown: 사이드바 등에 직접 배치하면 보이고, 레이아�
   assert.equal(isModShown(null, "ai-sessions"), false);
   assert.equal(isModShown(undefined, "ai-sessions"), false);
   assert.equal(isModShown({ id: "x", type: "block" }, "ai-sessions"), false);
+});
+
+// ---------------------------------------------------------------------------
+// 필터와 시각
+
+test("normalizeFilters·toggleFilter: 잘못된 값 무시, running/notRunning 배타", () => {
+  assert.deepEqual(normalizeFilters(undefined), []);
+  assert.deepEqual(normalizeFilters("running"), []);
+  assert.deepEqual(normalizeFilters(["x", "today", "today", 3, "running", "notRunning"]), ["today", "running"]);
+  assert.deepEqual(toggleFilter([], "running"), ["running"]);
+  assert.deepEqual(toggleFilter(["running", "today"], "notRunning"), ["today", "notRunning"]);
+  assert.deepEqual(toggleFilter(["notRunning"], "running"), ["running"]);
+  assert.deepEqual(toggleFilter(["running", "today"], "running"), ["today"]);
+  assert.deepEqual(toggleFilter(["today"], "currentSpace"), ["today", "currentSpace"]);
+  assert.deepEqual(toggleFilter(["today"], "bogus"), ["today"]);
+  assert.deepEqual(toggleFilter(null, "today"), ["today"]);
+});
+
+test("applyFilters: 조건은 AND", () => {
+  const now = new Date(2026, 11, 8, 15, 30).getTime();
+  const midnight = new Date(2026, 11, 8, 0, 0).getTime();
+  assert.equal(startOfDay(now), midnight);
+  const rows = [
+    { key: "a", address: "t1", mtime: now - 1000 },
+    { key: "b", address: null, mtime: now - 2000 },
+    { key: "c", address: null, mtime: midnight - 1 },
+    { key: "d", address: "t2", mtime: midnight },
+  ];
+  const spaces = { a: "s1", b: "s2", c: "s1", d: "s1" };
+  const ctx = { now, spaceOf: (r) => spaces[r.key], activeSpaceId: "s1" };
+  const keys = (f) => applyFilters(rows, f, ctx).map((r) => r.key);
+  assert.deepEqual(keys([]), ["a", "b", "c", "d"]);
+  assert.deepEqual(keys(["running"]), ["a", "d"]);
+  assert.deepEqual(keys(["notRunning"]), ["b", "c"]);
+  assert.deepEqual(keys(["today"]), ["a", "b", "d"]);
+  assert.deepEqual(keys(["currentSpace"]), ["a", "c", "d"]);
+  assert.deepEqual(keys(["notRunning", "today", "currentSpace"]), []);
+  assert.deepEqual(keys(["running", "today", "currentSpace"]), ["a", "d"]);
+  assert.deepEqual(keys(["bogus"]), ["a", "b", "c", "d"]); // 잘못된 값은 무시
+  assert.deepEqual(applyFilters(rows, ["currentSpace"], { ...ctx, activeSpaceId: null }), []);
+});
+
+test("fmtClock: 로컬 시각 두 자리 24시간", () => {
+  assert.equal(fmtClock(new Date(2026, 11, 8, 3, 5, 9).getTime()), "03:05");
+  assert.equal(fmtClock(new Date(2026, 11, 8, 23, 59, 1).getTime(), true), "23:59:01");
+  assert.equal(fmtClock(new Date(2026, 11, 8, 0, 0, 0).getTime(), true), "00:00:00");
+});
+
+test("menuHeight: 항목 4개 + 초기화 + 구분선 + 여백", () => {
+  assert.equal(FILTER_ITEMS.length, 4);
+  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 5 + MENU.divider);
 });
