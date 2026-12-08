@@ -1,0 +1,298 @@
+import { View, div, image, svg } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { agents, checking, exec, home, notify, panes, run, spaces, terminals, theme, window } from "herdr";
+import {
+  TOOLS, FILTERS, LIMITS, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
+  parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
+  mapRunning, buildRows, filterRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
+} from "./logic.js";
+
+const FILTER_KEY = "ai-sessions.filter";
+// 이 폭보다 좁으면(접힌 사이드바) 도구 아이콘만 세로로 보여 준다.
+const NARROW = 120;
+// 같은 세션을 연달아 눌러 탭이 두 개 생기지 않도록, 연 직후 이 시간 동안은 "여는 중"으로 두고 클릭을 무시한다.
+const OPENING_MS = 4000;
+// 도구 아이콘 타일 색(Claude 프로그램 표의 tile 색). 밝은 테마에서 흰 아이콘이 묻히지 않게 깐다.
+const TILE = "#1c1d21";
+
+const TOOL_BY_KEY = new Map(TOOLS.map((t) => [t.key, t]));
+
+function toolIcon(tool, size) {
+  const def = TOOL_BY_KEY.get(tool);
+  const tile = h_flex().size(size).flex_none().items_center().justify_center().rounded(4).bg(TILE);
+  if (!def) return tile;
+  // codex.svg는 흰 둥근 사각형이 이미 그려져 있어 타일을 가득 채우고, 나머지는 타일 안에 조금 작게 올린다.
+  const inner = tool === "codex" ? size : Math.round(size * 0.72);
+  return tile.child(image(def.icon).size(inner).flex_none());
+}
+
+// 사이드바 블록 하나로 Claude Code·Codex·Antigravity CLI 세션을 최근순으로 보여 주고, 눌러서 연다(실행 중이면 그 터미널로 이동).
+export default class AiSessions extends View {
+  init(_props, cx) {
+    this.byTool = { claude: [], codex: [], agy: [] };
+    this.claudeCache = new Map(); // 경로 -> { mtime, rec }
+    this.procs = [];
+    this.ppid = new Map();
+    this.opening = new Map(); // 세션 키 -> "여는 중" 종료 시각(ms)
+    this.width = 268;
+    this.loaded = false;
+    this.scanningStored = false;
+    this.scanningRunning = false;
+    const saved = localStorage.getItem(FILTER_KEY);
+    this.filter = FILTERS.includes(saved) ? saved : "all";
+    // herdr-app check는 init을 실제로 실행하므로 외부 프로세스·타이머를 시작하지 않는다.
+    if (checking()) return;
+    this.pendingStored = false;
+    this.lastMissing = "";
+    // 실행 중 스캔을 먼저 끝내야 저장 스캔이 실행 중인 Claude 세션 파일을 한도와 무관하게 포함할 수 있다.
+    cx.spawn(async (cx) => {
+      await this.runRunning(cx, false);
+      this.scanStored(cx);
+    });
+    // 창이 보일 때만 스캔한다: 실행 중 5초, 저장 세션 60초.
+    cx.timer.every(5000, (cx) => { if (window()?.visible) this.scanRunning(cx); });
+    cx.timer.every(60000, (cx) => { if (window()?.visible) this.scanStored(cx); });
+  }
+
+  // 실행 중 스캔: ps + Claude sessions json + lsof를 exec 한 번으로. 연결(mapRunning)은 render에서 최신 터미널과 한다.
+  scanRunning(cx) {
+    cx.spawn((cx) => this.runRunning(cx, true));
+  }
+
+  async runRunning(cx, requestStored) {
+    if (this.scanningRunning) return;
+    this.scanningRunning = true;
+    try {
+      const r = await exec("/bin/sh", ["-c", RUNNING_SCRIPT, "ai-sessions", home()], { timeout: 4000 });
+      const parsed = parseRunning(r.stdout);
+      this.procs = parsed.procs;
+      this.ppid = parsed.ppid;
+    } catch (_e) { /* 이전 결과를 유지한다 */ }
+    this.scanningRunning = false;
+    if (requestStored) this.requestStoredForMissing(cx);
+    cx.notify();
+  }
+
+  // 실행 중인 Claude 세션 중 목록에 없는 것이 있으면 저장 스캔을 한 번 요청한다.
+  // 같은 id 집합으로는 다시 요청하지 않아(파일이 30일 밖이거나 sdk-cli라 계속 없을 수 있다) 반복되지 않는다.
+  requestStoredForMissing(cx) {
+    const have = new Set(this.byTool.claude.map((i) => i.id));
+    const missing = [...new Set(this.procs.filter((p) => p.tool === "claude").map((p) => p.id))].filter((id) => !have.has(id)).sort();
+    const key = missing.join(",");
+    if (!key) { this.lastMissing = ""; return; }
+    if (key === this.lastMissing) return;
+    this.lastMissing = key;
+    this.scanStored(cx, true);
+  }
+
+  // 저장 세션 스캔. 도구별로 실패해도 다른 도구와 이전 결과는 유지한다.
+  // queue: 스캔 중이면 끝난 뒤 한 번 더 돌도록 예약한다.
+  scanStored(cx, queue = false) {
+    if (this.scanningStored) {
+      if (queue) this.pendingStored = true;
+      return;
+    }
+    this.scanningStored = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const h = home();
+      const sh = (script, args, timeout) => exec("/bin/sh", ["-c", script, "ai-sessions", ...args], { timeout });
+      const [claude, codex, agy] = await Promise.allSettled([
+        this.scanClaude(h, sh),
+        sh(CODEX_SCRIPT, [h], 20000),
+        sh(AGY_SCRIPT, [h, AGY_QUERY], 20000),
+      ]);
+      if (claude.status === "fulfilled") this.byTool.claude = claude.value;
+      if (codex.status === "fulfilled") this.byTool.codex = parseCodex(codex.value.stdout);
+      if (agy.status === "fulfilled") this.byTool.agy = parseAgy(agy.value.stdout, Date.now());
+      this.loaded = true;
+      this.scanningStored = false;
+      cx.notify();
+      if (this.pendingStored) {
+        this.pendingStored = false;
+        this.scanStored(cx);
+      }
+    });
+  }
+
+  // Claude 2단계 스캔: (1) mtime·경로만 받아 최신 N개를 고르고 (2) 캐시와 mtime이 다른 파일만 내용을 파싱한다.
+  async scanClaude(h, sh) {
+    const list = parseClaudeList((await sh(CLAUDE_LIST_SCRIPT, [h], 20000)).stdout);
+    const runningIds = new Set(this.procs.filter((p) => p.tool === "claude").map((p) => p.id));
+    const pick = () => selectClaudeFiles(list, Date.now(), LIMITS.claude, { runningIds, cache: this.claudeCache });
+    // sdk-cli로 확인된 파일은 한도 슬롯을 비워 주므로, 파싱 라운드를 최대 3번 돌며 "sdk-cli가 아닌 60개(또는 목록 끝)"를 채운다.
+    for (let round = 0; round < 3; round++) {
+      const todo = claudeFilesToParse(pick(), this.claudeCache);
+      if (!todo.length) break;
+      const parsed = await sh(CLAUDE_PARSE_SCRIPT, todo.map((f) => f.path), 20000);
+      const recs = parseClaudeRecords(parsed.stdout);
+      for (const f of todo) {
+        const rec = recs.get(f.path);
+        if (rec) this.claudeCache.set(f.path, { mtime: f.mtime, rec });
+      }
+    }
+    const selected = pick();
+    // 캐시는 선택된 것과, sdk-cli로 확인돼 건너뛴 것까지 유지한다(다시 파싱하지 않도록).
+    const keep = new Set([...selected.map((f) => f.path), ...list.filter((f) => isCachedSdk(f, this.claudeCache)).map((f) => f.path)]);
+    for (const path of [...this.claudeCache.keys()]) if (!keep.has(path)) this.claudeCache.delete(path);
+    return selected.map((f) => claudeItem(f, this.claudeCache.get(f.path)?.rec)).filter(Boolean);
+  }
+
+  setFilter(filter, cx) {
+    this.filter = filter;
+    localStorage.setItem(FILTER_KEY, filter);
+    cx.notify();
+  }
+
+  // 실행 중이면 그 터미널로 이동, 아니면 저장 세션을 새 탭에서 이어서 연다.
+  activate(row, cx) {
+    if (row.address) {
+      const pane = panes().find((p) => p.terminal === row.address);
+      // pane이 없는 터미널(하위 에이전트)은 peek으로 연다.
+      if (pane) run("pane.focus", { pane: pane.pane });
+      else run("terminal.peek", { terminal: row.address });
+      return;
+    }
+    const argv = resumeArgv(row.tool, row.id);
+    const until = this.opening.get(row.key);
+    if (!argv || (until && until > Date.now())) return;
+    this.opening.set(row.key, Date.now() + OPENING_MS);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      if (row.cwd) {
+        let ok = false;
+        try {
+          ok = (await exec("/bin/test", ["-d", row.cwd], { timeout: 3000 })).code === 0;
+        } catch (_e) { /* 확인할 수 없으면 없는 것으로 본다 */ }
+        if (!ok) {
+          notify({ title: "세션 폴더가 없습니다", body: row.cwd, level: "error" });
+          this.opening.delete(row.key);
+          cx.notify();
+          return;
+        }
+      }
+      const space = pickSpace(spaces(), panes(), row.cwd);
+      const folder = row.cwd ? { folder: row.cwd } : {};
+      if (space) run("tab.new", { space: space.id, ...folder, argv });
+      else if (spaces().length === 0) run("space.new", { ...folder, argv });
+      else run("tab.new", { ...folder, argv });
+      // 새 탭의 프로세스가 뜰 때쯤 실행 중 스캔을 앞당기고, 저장 기록도 다시 읽는다.
+      await cx.sleep(2500);
+      this.scanRunning(cx);
+      this.scanStored(cx);
+      await cx.sleep(OPENING_MS - 2500 + 100);
+      this.opening.delete(row.key);
+      cx.notify();
+    });
+  }
+
+  header(t, count) {
+    const filterButton = (key, label, icon) => {
+      const selected = this.filter === key;
+      return h_flex().id(`ai-filter-${key}`).h(24).min_w(24).px(icon ? 0 : 5).flex_none().items_center().justify_center().rounded(6)
+        .cursor_pointer().text_size(11).text_color(selected ? t.foreground : t.dim)
+        .when(selected, (el) => el.bg(t.selected)).hover((s) => s.bg(selected ? t.selected : t.hover))
+        .tooltip(label).accessibility_label(label)
+        .on_click((_e, cx) => this.setFilter(key, cx))
+        .child(icon ? toolIcon(key, 14) : label);
+    };
+    const refresh = h_flex().id("ai-refresh").size(24).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
+      .text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("세션 목록 새로고침").accessibility_label("세션 목록 새로고침")
+      .on_click((_e, cx) => { this.scanStored(cx); this.scanRunning(cx); })
+      .child(svg("mods/ai-sessions/refresh.svg").size(14).when(this.scanningStored, (el) => el.spin(900)));
+    return h_flex().h(30).flex_none().px(8).items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
+      .child(h_flex().gap(6).items_center().child("Sessions")
+        .when(count > 0, (el) => el.child(div().text_color(t.dim).opacity(0.8).child(String(count)))))
+      .child(h_flex().gap(2).items_center()
+        .child(filterButton("all", "전체", null))
+        .children(TOOLS.map((tool) => filterButton(tool.key, tool.label, tool.icon)))
+        .child(refresh));
+  }
+
+  render(_cx) {
+    const t = theme();
+    const narrow = this.width < NARROW;
+    const spaceList = spaces();
+    const paneList = panes();
+    const terms = terminals();
+    const agentByAddress = new Map(agents().map((a) => [a.address, a]));
+    const termByAddress = new Map(terms.map((x) => [x.address, x]));
+    const running = mapRunning(terms, this.procs, this.ppid);
+    const now = Date.now();
+    const rows = filterRows(buildRows([...this.byTool.claude, ...this.byTool.codex, ...this.byTool.agy], running, terms, now), this.filter);
+
+    // 행마다 필요한 live 데이터: 실행 중 상태색, 소속 space 이름.
+    const info = (row) => {
+      const a = row.address ? agentByAddress.get(row.address) : null;
+      let space = null;
+      if (row.address) {
+        const spaceId = termByAddress.get(row.address)?.labels?.["herdr.space"];
+        space = spaceList.find((s) => s.id === spaceId) ?? null;
+      } else {
+        space = pickSpace(spaceList, paneList, row.cwd);
+      }
+      const status = a?.status ?? null;
+      // idle 색(회색)은 "실행 중" 표시가 묻히므로 accent로 바꾸고, working·blocked·done만 상태색을 쓴다.
+      return { status, color: (status && status !== "idle" && t[status]) || t.accent, spaceName: space?.name ?? a?.space_name ?? "" };
+    };
+
+    const root = v_flex().id("root").size_full().min_h(0).text_size(13)
+      .on_size_change((size, cx) => {
+        if (Math.abs(size.width - this.width) < 1) return;
+        const was = this.width < NARROW;
+        this.width = size.width;
+        if (was !== this.width < NARROW) cx.notify();
+      });
+    const body = narrow ? this.narrowList(t, rows, info, now) : this.wideList(t, rows, info, now);
+    return narrow ? root.child(body) : root.child(this.header(t, rows.length)).child(body);
+  }
+
+  wideList(t, rows, info, now) {
+    const h = home();
+    const list = v_flex().id("ai-sessions-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().mode("hover");
+    if (rows.length === 0) {
+      const text = this.loaded ? "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다." : "세션을 불러오는 중입니다.";
+      return list.child(div().px(8).py(6).text_size(12).line_height("18px").text_color(t.dim).child(text));
+    }
+    return list.children(rows.map((row) => {
+      const { status, color, spaceName } = info(row);
+      const isOpening = !row.address && (this.opening.get(row.key) ?? 0) > now;
+      const tip = [row.title, row.cwd, clickHint(Boolean(row.address), spaceName)].filter(Boolean).join("\n");
+      let right;
+      if (row.address) {
+        right = h_flex().id(`ai-pill-${row.key}`).h(18).px(6).gap(4).flex_none().items_center().justify_center().rounded(5)
+          .bg(color + "26").text_color(color).text_size(10.5).font_semibold()
+          .tooltip(status === "blocked" ? "입력 필요" : "실행 중")
+          .child(div().size(6).rounded_full().flex_none().bg(color))
+          .child("실행 중");
+      } else if (isOpening) {
+        right = div().flex_none().text_size(11.5).text_color(t.dim).child("여는 중…");
+      } else {
+        right = div().flex_none().text_size(11.5).text_color(t.dim).child(fmtAge(now - row.mtime));
+      }
+      return v_flex().id(`ai-row-${row.key}`).h(40).px(8).gap(1).flex_none().justify_center().rounded(7)
+        .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
+        .on_click((_e, cx) => this.activate(row, cx))
+        .child(h_flex().gap(7).items_center()
+          .child(toolIcon(row.tool, 14))
+          .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(row.title))
+          .child(right))
+        .child(div().pl(21).min_w(0).truncate().text_size(11.5).text_color(t.dim).child(placeLabel(row.cwd, h, spaceName)));
+    }));
+  }
+
+  // 접힌 상태: 도구 아이콘만 세로로. 실행 중이면 아이콘 오른쪽 위에 작은 점.
+  narrowList(t, rows, info, now) {
+    const list = v_flex().id("ai-sessions-rail").flex_1().min_h(0).items_center().pt(6).gap(2).overflow_y_scrollbar().mode("hover");
+    return list.children(rows.map((row) => {
+      const { status, color, spaceName } = info(row);
+      const tip = [row.title, row.cwd, row.address ? (status === "blocked" ? "실행 중 (입력 필요)" : "실행 중") : null, clickHint(Boolean(row.address), spaceName)].filter(Boolean).join("\n");
+      return h_flex().id(`ai-rail-${row.key}`).w(32).h(28).flex_none().relative().items_center().justify_center().rounded(6)
+        .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
+        .on_click((_e, cx) => this.activate(row, cx))
+        .child(toolIcon(row.tool, 16))
+        .when(Boolean(row.address), (el) => el.child(div().absolute().top(3).right(3).size(6).rounded_full().bg(color)));
+    }));
+  }
+}
