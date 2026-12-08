@@ -295,6 +295,17 @@
                       "part": "agents"
                     }
                   }
+                },
+                {
+                  "id": "sessions",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90,
+                  "content": {
+                    "mod": "ai-sessions"
+                  }
                 }
               ]
             },
