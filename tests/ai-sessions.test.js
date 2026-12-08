@@ -239,7 +239,7 @@ test("agy: DB가 없으면 빈 목록, 이상한 출력도 안전", () => {
 });
 
 test("fileUriToPath", () => {
-  assert.equal(fileUriToPath("file:///Users/hee/%ED%95%9C%EA%B8%80"), "/Users/hee/한글");
+  assert.equal(fileUriToPath("file:///Users/x/%ED%95%9C%EA%B8%80"), "/Users/x/한글");
   assert.equal(fileUriToPath("https://x"), null);
   assert.equal(fileUriToPath("file://%E0%A4%A"), null);
   assert.equal(fileUriToPath(undefined), null);
@@ -385,10 +385,10 @@ test("pickSpace: folder 일치(끝 슬래시 무시) > pane cwd 일치, 활성 �
 });
 
 test("folderLabel·placeLabel·clickHint·cleanTitle", () => {
-  assert.equal(folderLabel("/Users/hee", "/Users/hee/"), "~");
-  assert.equal(folderLabel("/Users/hee/Projects/x/", "/Users/hee"), "x");
-  assert.equal(folderLabel(null, "/Users/hee"), "");
-  assert.equal(folderLabel("/", "/Users/hee"), "/");
+  assert.equal(folderLabel("/Users/x", "/Users/x/"), "~");
+  assert.equal(folderLabel("/Users/x/Projects/x/", "/Users/x"), "x");
+  assert.equal(folderLabel(null, "/Users/x"), "");
+  assert.equal(folderLabel("/", "/Users/x"), "/");
   assert.equal(placeLabel("/a/b", "/h", "내 space"), "내 space");
   assert.equal(placeLabel("/a/b", "/h", ""), "b");
   assert.equal(clickHint(true, "x"), "클릭: 실행 중인 터미널로 이동");
