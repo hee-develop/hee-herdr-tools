@@ -471,3 +471,17 @@ export function placeLabel(cwd, home, spaceName) {
 export function clickHint(running, spaceName) {
   return running ? "클릭: 실행 중인 터미널로 이동" : `클릭: ${spaceName || "현재 space"}에서 새 탭으로 이어서 열기`;
 }
+
+// 레이아웃 트리에서 modName을 담은 block이 지금 보이는가.
+// hidden: true 노드 아래는 안 보이고, stack은 active id인 자식만(active가 없으면 첫 자식) 보이며,
+// 그 밖의 row·column·block은 자식 모두가 보인다. 레이아웃에 그 mod가 없으면 false.
+export function isModShown(node, modName) {
+  if (!node || typeof node !== "object" || node.hidden === true) return false;
+  if (node.content?.mod === modName) return true;
+  const children = Array.isArray(node.children) ? node.children : [];
+  if (node.type === "stack") {
+    const shown = children.find((c) => c?.id === node.active) ?? children[0];
+    return isModShown(shown, modName);
+  }
+  return children.some((c) => isModShown(c, modName));
+}

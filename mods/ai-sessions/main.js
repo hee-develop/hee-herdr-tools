@@ -1,13 +1,16 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, checking, exec, home, notify, panes, run, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, exec, home, layout, notify, panes, run, spaces, terminals, theme, window } from "herdr";
 import {
   TOOLS, FILTERS, LIMITS, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
-  parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
+  isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
   mapRunning, buildRows, filterRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
 
+const MOD = "ai-sessions";
 const FILTER_KEY = "ai-sessions.filter";
+// 저장 세션을 이 시간보다 오래 읽지 않았으면 다시 보이게 될 때 읽는다.
+const STORED_EVERY_MS = 60000;
 // 이 폭보다 좁으면(접힌 사이드바) 도구 아이콘만 세로로 보여 준다.
 const NARROW = 120;
 // 같은 세션을 연달아 눌러 탭이 두 개 생기지 않도록, 연 직후 이 시간 동안은 "여는 중"으로 두고 클릭을 무시한다.
@@ -44,14 +47,27 @@ export default class AiSessions extends View {
     if (checking()) return;
     this.pendingStored = false;
     this.lastMissing = "";
-    // 실행 중 스캔을 먼저 끝내야 저장 스캔이 실행 중인 Claude 세션 파일을 한도와 무관하게 포함할 수 있다.
+    this.shown = false;
+    this.lastStoredAt = 0;
+    // 오른쪽 패널의 한 탭이라 숨겨져도 copy와 타이머는 계속 산다. 보이지 않는 동안은 스캔을 쉬고,
+    // 처음 보이게 될 때(render의 전환 감지)부터 스캔한다. 실행 중 5초, 저장 세션 60초.
+    cx.timer.every(5000, (cx) => { if (this.visibleNow()) this.scanRunning(cx); });
+    cx.timer.every(STORED_EVERY_MS, (cx) => { if (this.visibleNow()) this.scanStored(cx); });
+  }
+
+  // 창이 보이고, 레이아웃에서 이 mod의 블록이 보이는 상태인가(숨겨진 패널, stack의 비활성 탭이면 false).
+  visibleNow() {
+    return Boolean(window()?.visible) && isModShown(layout(), MOD);
+  }
+
+  // 보이지 않다가 보이게 되었을 때: 실행 중 스캔을 먼저 끝낸 뒤(실행 중 세션 파일을 한도와 무관하게 포함하려고),
+  // 마지막 저장 스캔이 오래됐으면 저장 스캔을 돌린다.
+  onShown(cx) {
     cx.spawn(async (cx) => {
       await this.runRunning(cx, false);
-      this.scanStored(cx);
+      if (!this.loaded || Date.now() - this.lastStoredAt > STORED_EVERY_MS) this.scanStored(cx);
+      else this.requestStoredForMissing(cx);
     });
-    // 창이 보일 때만 스캔한다: 실행 중 5초, 저장 세션 60초.
-    cx.timer.every(5000, (cx) => { if (window()?.visible) this.scanRunning(cx); });
-    cx.timer.every(60000, (cx) => { if (window()?.visible) this.scanStored(cx); });
   }
 
   // 실행 중 스캔: ps + Claude sessions json + lsof를 exec 한 번으로. 연결(mapRunning)은 render에서 최신 터미널과 한다.
@@ -93,6 +109,7 @@ export default class AiSessions extends View {
       return;
     }
     this.scanningStored = true;
+    this.lastStoredAt = Date.now();
     cx.notify();
     cx.spawn(async (cx) => {
       const h = home();
@@ -201,7 +218,7 @@ export default class AiSessions extends View {
       .tooltip("세션 목록 새로고침").accessibility_label("세션 목록 새로고침")
       .on_click((_e, cx) => { this.scanStored(cx); this.scanRunning(cx); })
       .child(svg("mods/ai-sessions/refresh.svg").size(14).when(this.scanningStored, (el) => el.spin(900)));
-    return h_flex().h(30).flex_none().px(8).items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
+    return h_flex().h(32).flex_none().px(8).items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
       .child(h_flex().gap(6).items_center().child("Sessions")
         .when(count > 0, (el) => el.child(div().text_color(t.dim).opacity(0.8).child(String(count)))))
       .child(h_flex().gap(2).items_center()
@@ -210,8 +227,11 @@ export default class AiSessions extends View {
         .child(refresh));
   }
 
-  render(_cx) {
+  render(cx) {
     const t = theme();
+    const shown = this.visibleNow();
+    if (shown && !this.shown && !checking()) this.onShown(cx);
+    this.shown = shown;
     const narrow = this.width < NARROW;
     const spaceList = spaces();
     const paneList = panes();

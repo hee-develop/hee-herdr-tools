@@ -125,7 +125,7 @@ export default class Tabs extends View {
     }
     this.x = clampScroll(this.x, content, this.viewport);
 
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "graph"];
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "graph", "sessions"];
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / zoomValue;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -136,8 +136,8 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // 패널에 자리를 내주기 전에 활성 탭 자리를 먼저 남긴다.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 58;
-    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "graph").length * 32;
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 58 + (enabled.includes("sessions") ? 97 : 0);
+    const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "graph" || panel === "sessions").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -245,6 +245,7 @@ export default class Tabs extends View {
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(panelIcons, el => el.child(panelButton("graph", "Git", "mods/git-graph/icons/graph.svg")))
+        .when(panelIcons && enabled.includes("sessions"), el => el.child(panelButton("sessions", "Sessions", "mods/ai-sessions/sessions.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

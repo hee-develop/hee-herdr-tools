@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
-  parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
+  parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isModShown,
   mapRunning, buildRows, filterRows, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
 } from "../mods/ai-sessions/logic.js";
 
@@ -400,4 +400,43 @@ test("folderLabel·placeLabel·clickHint·cleanTitle", () => {
   assert.equal(cleanTitle("  a \n\t b  "), "a b");
   assert.equal(cleanTitle("x".repeat(500)).length, 200);
   assert.equal(cleanTitle(null), "");
+});
+
+// ---------------------------------------------------------------------------
+// 레이아웃에서 보이는가
+
+const blk = (id, mod) => ({ id, type: "block", content: { mod } });
+const panelTree = (panelExtra, active) => ({
+  id: "root", type: "column", children: [
+    { id: "tabs", type: "block", content: { mod: "hee-tab-bar" } },
+    { id: "panel", type: "column", ...panelExtra, children: [
+      { id: "panel-body", type: "stack", ...(active ? { active } : {}), children: [blk("files", "files"), blk("graph", "git-graph"), blk("sessions", "ai-sessions")] },
+    ] },
+  ],
+});
+
+test("isModShown: stack은 active 자식만, active가 없으면 첫 자식", () => {
+  assert.equal(isModShown(panelTree({}, "sessions"), "ai-sessions"), true);
+  assert.equal(isModShown(panelTree({}, "files"), "ai-sessions"), false); // 비활성 탭
+  assert.equal(isModShown(panelTree({}, undefined), "ai-sessions"), false); // 첫 자식은 files
+  assert.equal(isModShown(panelTree({}, undefined), "files"), true);
+  assert.equal(isModShown(panelTree({}, "nope"), "files"), true); // 없는 active id는 첫 자식
+});
+
+test("isModShown: hidden 노드 아래는 안 보임", () => {
+  assert.equal(isModShown(panelTree({ hidden: true }, "sessions"), "ai-sessions"), false);
+  assert.equal(isModShown(panelTree({ hidden: false }, "sessions"), "ai-sessions"), true);
+  const t = panelTree({}, "sessions");
+  t.children[1].children[0].children[2].hidden = true;
+  assert.equal(isModShown(t, "ai-sessions"), false);
+});
+
+test("isModShown: 사이드바 등에 직접 배치하면 보이고, 레이아웃에 없으면 false", () => {
+  const side = { id: "root", type: "row", children: [{ id: "sidebar-lists", type: "column", children: [blk("sessions", "ai-sessions")] }, blk("work", "x")] };
+  assert.equal(isModShown(side, "ai-sessions"), true);
+  assert.equal(isModShown(side, "files"), false);
+  assert.equal(isModShown(panelTree({}, "sessions"), "mem-bar"), false);
+  assert.equal(isModShown(null, "ai-sessions"), false);
+  assert.equal(isModShown(undefined, "ai-sessions"), false);
+  assert.equal(isModShown({ id: "x", type: "block" }, "ai-sessions"), false);
 });

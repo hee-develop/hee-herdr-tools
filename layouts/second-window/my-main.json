@@ -295,17 +295,6 @@
                       "part": "agents"
                     }
                   }
-                },
-                {
-                  "id": "sessions",
-                  "type": "block",
-                  "size": {
-                    "weight": 1
-                  },
-                  "min": 90,
-                  "content": {
-                    "mod": "ai-sessions"
-                  }
                 }
               ]
             },
@@ -438,6 +427,16 @@
                               "type": "block",
                               "content": {
                                 "mod": "git-graph",
+                                "props": {
+                                  "bare": true
+                                }
+                              }
+                            },
+                            {
+                              "id": "sessions",
+                              "type": "block",
+                              "content": {
+                                "mod": "ai-sessions",
                                 "props": {
                                   "bare": true
                                 }

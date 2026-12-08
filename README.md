@@ -11,7 +11,7 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 | [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
 | [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
 | [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code 사용 한도 표시 |
-| [ai-sessions](mods/ai-sessions/README.md) | Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
+| [ai-sessions](mods/ai-sessions/README.md) | 오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
 | [system-notify](mods/system-notify/README.md) | Herdr의 macOS 알림 확장 |
 | [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
 
