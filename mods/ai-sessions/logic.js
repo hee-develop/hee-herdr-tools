@@ -417,11 +417,12 @@ export function buildRows(items, running, terminals, nowMs) {
 
 // 필터(모두 AND). 상태는 shared("ai-sessions.filters")에 이 키들의 문자열 배열로 둔다.
 export const FILTERS_KEY = "ai-sessions.filters";
+// group: 메뉴에서 같은 그룹끼리 묶고 그룹 사이에 구분선을 긋는다. "status"는 둘 중 하나만 켤 수 있는 그룹이다.
 export const FILTER_ITEMS = [
-  { key: "running", label: "실행 중" },
-  { key: "notRunning", label: "실행 중이 아님" },
-  { key: "today", label: "오늘 사용함" },
-  { key: "currentSpace", label: "현재 space 폴더" },
+  { key: "running", label: "실행 중", group: "status" },
+  { key: "notRunning", label: "실행 중이 아님", group: "status" },
+  { key: "today", label: "오늘 사용함", group: "other" },
+  { key: "currentSpace", label: "현재 space 폴더", group: "other" },
 ];
 const EXCLUSIVE = { running: "notRunning", notRunning: "running" };
 
@@ -472,8 +473,14 @@ export function fmtClock(ms, withSeconds = false) {
 
 // 필터 팝업 메뉴 치수(px): 바깥 여백, 항목 높이, 구분선.
 export const MENU = { pad: 6, item: 26, divider: 9 };
+// 구분선 개수: 필터 그룹 사이마다 하나, 그리고 "필터 모두 끄기" 앞에 하나.
+export function menuDividers() {
+  let n = 1;
+  for (let i = 1; i < FILTER_ITEMS.length; i++) if (FILTER_ITEMS[i].group !== FILTER_ITEMS[i - 1].group) n++;
+  return n;
+}
 export function menuHeight() {
-  return MENU.pad * 2 + MENU.item * (FILTER_ITEMS.length + 1) + MENU.divider;
+  return MENU.pad * 2 + MENU.item * (FILTER_ITEMS.length + 1) + MENU.divider * menuDividers();
 }
 
 // 이어서 여는 명령(tab.new의 argv).

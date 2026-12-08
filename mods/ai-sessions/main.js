@@ -279,7 +279,8 @@ export default class AiSessions extends View {
     const h = home();
     const list = v_flex().id("ai-sessions-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().mode("hover");
     if (rows.length === 0) {
-      const text = filtered ? "조건에 맞는 세션이 없습니다." : this.loaded ? "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다." : "세션을 불러오는 중입니다.";
+      // 아직 한 번도 읽지 않았으면 필터와 상관없이 불러오는 중이라고 알린다.
+      const text = !this.loaded ? "세션을 불러오는 중입니다." : filtered ? "조건에 맞는 세션이 없습니다." : "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다.";
       return list.child(div().px(8).py(6).text_size(12).line_height("18px").text_color(t.dim).child(text));
     }
     return list.children(rows.map((row) => {
@@ -298,7 +299,7 @@ export default class AiSessions extends View {
       } else {
         right = div().flex_none().text_size(11.5).text_color(t.dim).child(fmtAge(now - row.mtime));
       }
-      return v_flex().id(`ai-row-${row.key}`).h(44).px(8).gap(1).flex_none().justify_center().rounded(7)
+      return v_flex().id(`ai-row-${row.key}`).h(48).px(8).gap(1).flex_none().justify_center().rounded(7)
         .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
         .on_click((_e, cx) => this.activate(row, cx))
         .child(h_flex().gap(7).items_center()

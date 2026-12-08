@@ -7,7 +7,7 @@ import path from "node:path";
 import {
   CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isModShown,
-  mapRunning, buildRows, normalizeFilters, toggleFilter, applyFilters, startOfDay, fmtClock, menuHeight, MENU, FILTER_ITEMS, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
+  mapRunning, buildRows, normalizeFilters, toggleFilter, applyFilters, startOfDay, fmtClock, menuHeight, menuDividers, MENU, FILTER_ITEMS, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
 } from "../mods/ai-sessions/logic.js";
 
 const sh = (script, ...args) => execFileSync("/bin/sh", ["-c", script, "ai-sessions", ...args], { encoding: "utf8", maxBuffer: 16 << 20 });
@@ -484,7 +484,9 @@ test("fmtClock: 로컬 시각 두 자리 24시간", () => {
   assert.equal(fmtClock(new Date(2026, 11, 8, 0, 0, 0).getTime(), true), "00:00:00");
 });
 
-test("menuHeight: 항목 4개 + 초기화 + 구분선 + 여백", () => {
+test("menuHeight: 항목 4개 + 초기화 + 구분선 2개(상태 그룹 뒤, 초기화 앞) + 여백", () => {
   assert.equal(FILTER_ITEMS.length, 4);
-  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 5 + MENU.divider);
+  assert.deepEqual(FILTER_ITEMS.map((f) => f.group), ["status", "status", "other", "other"]);
+  assert.equal(menuDividers(), 2);
+  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 5 + MENU.divider * 2);
 });
