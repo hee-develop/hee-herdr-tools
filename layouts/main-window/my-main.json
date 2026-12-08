@@ -441,6 +441,16 @@
                                   "bare": true
                                 }
                               }
+                            },
+                            {
+                              "id": "sessions",
+                              "type": "block",
+                              "content": {
+                                "mod": "ai-sessions",
+                                "props": {
+                                  "bare": true
+                                }
+                              }
                             }
                           ]
                         }
