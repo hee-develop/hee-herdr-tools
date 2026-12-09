@@ -222,6 +222,7 @@
     {
       "id": "topbar",
       "type": "row",
+      "resizable": false,
       "size": {
         "px": 24
       },
@@ -243,6 +244,8 @@
           "size": {
             "px": 50
           },
+          "min": 50,
+          "max": 50,
           "window_drag": true
         }
       ]

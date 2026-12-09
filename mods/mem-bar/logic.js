@@ -44,17 +44,33 @@ export const fmtGb = (bytes) => (bytes / 1024 ** 3).toFixed(1).padStart(4);
 export function parseMem(out) {
   const [total, page, internal, level] = out.split("\n").slice(0, 4).map(Number);
   const stat = (name) => Number((out.match(new RegExp(name + ":\\s+(\\d+)")) ?? [])[1] ?? 0);
-  const used = (internal - stat("Pages purgeable") + stat("Pages wired down") + stat("Pages occupied by compressor")) * page;
+  const app = (internal - stat("Pages purgeable")) * page;
+  const wired = stat("Pages wired down") * page;
+  const compressed = stat("Pages occupied by compressor") * page;
+  const used = app + wired + compressed;
   if (!total || !page || !Number.isFinite(used)) return null;
-  return { used, total, pressure: PRESSURE[level] ?? "unknown" };
+  return { used, total, app, wired, compressed, pressure: PRESSURE[level] ?? "unknown" };
+}
+
+// RAM 호버 툴팁: 사용/전체, 내역(앱·와이어드·압축), 메모리 압력.
+export function memTooltip(m) {
+  const gb = (b) => (b / 1024 ** 3).toFixed(1);
+  const pct = Math.round(clampRatio(m.used / m.total) * 100);
+  return [
+    `메모리 사용 ${gb(m.used)} / ${gb(m.total)} GB (${pct}%)`,
+    `앱 ${gb(m.app)} · 와이어드 ${gb(m.wired)} · 압축 ${gb(m.compressed)} GB`,
+    `Pressure ${m.pressure}`,
+  ].join("\n");
 }
 
 export function memLabel(m) {
   const ratio = clampRatio(m.used / m.total);
-  return `RAM ${fmtGb(m.used)} / ${fmtGb(m.total)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
+  return `${fmtGb(m.used)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
 }
 
-export const pressureLabel = (pressure) => `Pressure ${pressure.padEnd(8)}`;
+// 압력 글자(normal·warning·critical). 값이 바뀌어도 바 폭이 흔들리지 않게 8자로 맞춘다.
+export const pressureLabel = (pressure) => pressure.padEnd(8);
+
 
 // 캐시 파일이 갱신된 지 얼마나 됐는지(초 단위 나이): N초 전 · N분 전 · N시간 전 · N일 전
 export function fmtAge(sec) {
@@ -66,4 +82,40 @@ export function fmtAge(sec) {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}시간 전`;
   return `${Math.floor(h / 24)}일 전`;
+}
+
+// Antigravity 그룹 id 접두어 → 바에 표시할 짧은 이름.
+export const AGY_GROUP_LABEL = { gemini: "Gemini", "3p": "Claude/GPT" };
+
+// agy가 없거나(AGY_SCRIPT가 NO_AGY 출력) 로그인하지 않았으면(sign in 안내) true. 이때는 Antigravity 묶음을 바로 숨긴다.
+export const AGY_MISSING = "NO_AGY";
+export function agyUnavailable(out) {
+  const s = String(out ?? "");
+  return s.trim() === AGY_MISSING || /sign in/i.test(s);
+}
+
+// `agy usage --json` 출력 파서. nowSec: 현재 시각(초).
+// remaining_fraction(남은 비율)을 Claude와 같은 "사용률(%)"로 바꾼다.
+// reset_time이 1970(아직 쓰지 않아 창이 시작되지 않음)이면 left는 null, 지났으면 { pct: null, left: null }.
+// 반환: [{ id, label, d7, h5 }] (그룹 순서 유지), 읽을 그룹이 없으면 null.
+export function parseAgyUsage(text, nowSec) {
+  const j = JSON.parse(text);
+  const groups = j?.command?.data?.groups;
+  if (!Array.isArray(groups)) return null;
+  const one = (b) => {
+    if (!b || typeof b.remaining_fraction !== "number") return null;
+    const resets = Math.floor((Date.parse(b.reset_time ?? "") || 0) / 1000);
+    if (resets > 0 && resets <= nowSec) return { pct: null, left: null };
+    return { pct: (1 - b.remaining_fraction) * 100, left: resets > 0 ? resets - nowSec : null };
+  };
+  const out = [];
+  for (const g of groups) {
+    const buckets = Array.isArray(g?.buckets) ? g.buckets : [];
+    const find = (win) => buckets.find((b) => b?.window === win);
+    const id = String(find("weekly")?.id ?? find("5h")?.id ?? "").replace(/-(weekly|5h)$/, "");
+    const d7 = one(find("weekly")), h5 = one(find("5h"));
+    if (!d7 && !h5) continue;
+    out.push({ id, label: AGY_GROUP_LABEL[id] ?? String(g?.name ?? id), d7, h5 });
+  }
+  return out.length ? out : null;
 }
