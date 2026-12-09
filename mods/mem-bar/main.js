@@ -127,7 +127,7 @@ export default class MemBar extends View {
 
   rateGroup(r, t) {
     const item = (label, w) => this.usageItem(label, w, t, BLUE);
-    // Left to right: 주간, 5시간. Wider gap between windows than inside one, so each remaining time reads as its own window's.
+    // Only the weekly window is shown (the 5-hour window is parsed but left off the bar).
     // Right-click on the usage group opens the refresh menu; stop_propagation because the bar block is a window_drag.
     return h_flex().id("rate-usage").gap(10).items_center()
       .on_mouse_down("right", (_e, cx) => {
@@ -135,10 +135,10 @@ export default class MemBar extends View {
         openOverlay({ mod: "mem-bar", kind: "popup", at: "pointer", width: 220, height: 60, props: { menu: true, updatedAt: this.rate?.updatedAt ?? null, account: this.rate?.account ?? null } });
       })
       .child(div().text_color(t.foreground).child("Claude"))
-      .child(item("주간", r.d7)).child(div().text_color(t.dim).child("·")).child(item("5시간", r.h5));
+      .child(item("주간", r.d7));
   }
 
-  // Antigravity groups (Gemini, Claude/GPT), each with 주간 · 5시간. Right-click refreshes like the Claude group.
+  // Antigravity groups (Gemini, Claude/GPT), each with its 주간 window. Right-click refreshes like the Claude group.
   agyGroup(groups, t) {
     const item = (label, w) => this.usageItem(label, w, t, VIOLET);
     let g = h_flex().id("agy-usage").gap(10).items_center()
@@ -150,7 +150,7 @@ export default class MemBar extends View {
       if (i > 0) g = g.child(div().w(1).h(10).mx(2).bg(t.border));
       // "AG" prefix on each group name so Antigravity's Claude/GPT reads apart from Claude Code's own usage.
       g = g.child(div().text_color(t.foreground).child(`AG ${x.label}`))
-        .child(item("주간", x.d7)).child(div().text_color(t.dim).child("·")).child(item("5시간", x.h5));
+        .child(item("주간", x.d7));
     });
     return g;
   }
