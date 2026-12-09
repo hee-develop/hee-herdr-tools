@@ -68,6 +68,8 @@ export function memLabel(m) {
   return `${fmtGb(m.used)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
 }
 
+export const pressureLabel = (pressure) => `Pressure ${pressure.padEnd(8)}`;
+
 
 // 캐시 파일이 갱신된 지 얼마나 됐는지(초 단위 나이): N초 전 · N분 전 · N시간 전 · N일 전
 export function fmtAge(sec) {

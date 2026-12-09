@@ -2,13 +2,13 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, exec, settings, readTextFile, home, openOverlay, shared, setShared, props } from "herdr";
 import { renderMenu } from "./menu.js";
-import { parseRate, parseAgyUsage, agyUnavailable, AGY_MISSING, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, memLabel, memTooltip } from "./logic.js";
+import { parseRate, parseAgyUsage, agyUnavailable, AGY_MISSING, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, memLabel, memTooltip, pressureLabel } from "./logic.js";
 
 // macOS memory, computed like Activity Monitor's "Memory Used":
 // app memory (internal - purgeable) + wired + compressed.
 const MEM_SCRIPT = "sysctl -n hw.memsize vm.pagesize vm.page_pageable_internal_count kern.memorystatus_vm_pressure_level; vm_stat";
-// Orange family: the "RAM" label turns warning/critical orange when pressure rises (details in the hover tooltip).
-const ORANGE = { fill: "#f97316", track: "#f9731633", warning: "#f97316", critical: "#c2410c" };
+// Orange family: light → deep as pressure rises (pressure dot and text; the "RAM" label also turns warning/critical orange).
+const ORANGE = { fill: "#f97316", track: "#f9731633", normal: "#fdba74", warning: "#f97316", critical: "#c2410c" };
 const GAUGE_W = 38;
 
 // Claude Code usage limits, cached by ~/.claude/statusline-command.sh on each status line render.
@@ -156,11 +156,15 @@ export default class MemBar extends View {
 
   memGroup(m, t) {
     const ratio = clampRatio(m.used / m.total);
-    // "RAM" label first, then the gauge, then the amount. Hover shows the breakdown and memory pressure.
+    const dot = ORANGE[m.pressure] ?? t.dim;
+    // "RAM" label, gauge, amount, then the pressure dot and text. Hover shows the breakdown.
     return h_flex().id("ram").gap(10).items_center().tooltip(memTooltip(m))
-      .child(div().text_color(ORANGE[m.pressure] ?? t.dim).child("RAM"))
+      .child(div().text_color(m.pressure === "normal" ? t.dim : dot).child("RAM"))
       .child(div().w(GAUGE_W).h(6).rounded(3).bg(ORANGE.track)
         .child(div().h_full().w(gaugeWidth(GAUGE_W, ratio)).rounded(3).bg(ORANGE.fill).transition("width", 400)))
-      .child(div().child(memLabel(m)));
+      .child(div().child(memLabel(m)))
+      .child(h_flex().gap(6).items_center()
+        .child(div().size(6).rounded(3).bg(dot))
+        .child(div().text_color(m.pressure === "normal" ? t.muted : dot).child(pressureLabel(m.pressure))));
   }
 }

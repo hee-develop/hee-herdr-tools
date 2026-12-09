@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseRate, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, fmtGb, memLabel, memTooltip, HOT_PERCENT, fmtAge } from "../mods/mem-bar/logic.js";
+import { parseRate, fmtLeft, parseMem, isHot, clampRatio, gaugeWidth, fmtPct, fmtGb, memLabel, memTooltip, pressureLabel, HOT_PERCENT, fmtAge } from "../mods/mem-bar/logic.js";
 
 const NOW = 1_800_000_000; // 초
 
@@ -114,12 +114,14 @@ test("parseMem: 잘못된 출력은 null", () => {
   assert.equal(parseMem("abc\n16384\n1\n1\n"), null); // NaN
 });
 
-test("fmtGb / memLabel / memTooltip", () => {
+test("fmtGb / memLabel / memTooltip / pressureLabel", () => {
   assert.equal(fmtGb(1024 ** 3), " 1.0");
   assert.equal(fmtGb(12.34 * 1024 ** 3), "12.3");
   assert.equal(memLabel({ used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }), " 8.0 GB (50%)");
   assert.equal(memLabel({ used: 20 * 1024 ** 3, total: 16 * 1024 ** 3 }), "20.0 GB (100%)"); // 비율은 100%로 제한
   assert.equal(memLabel({ used: 0, total: 16 * 1024 ** 3 }), " 0.0 GB ( 0%)");
+  assert.equal(pressureLabel("normal"), "Pressure normal  ");
+  assert.equal(pressureLabel("critical"), "Pressure critical");
   const G = 1024 ** 3;
   assert.equal(memTooltip({ used: 12 * G, total: 16 * G, app: 8 * G, wired: 2.5 * G, compressed: 1.5 * G, pressure: "warning" }),
     "메모리 사용 12.0 / 16.0 GB (75%)\n앱 8.0 · 와이어드 2.5 · 압축 1.5 GB\nPressure warning");
