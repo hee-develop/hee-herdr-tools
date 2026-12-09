@@ -120,8 +120,8 @@ test("fmtGb / memLabel / memTooltip / pressureLabel", () => {
   assert.equal(memLabel({ used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }), " 8.0 GB (50%)");
   assert.equal(memLabel({ used: 20 * 1024 ** 3, total: 16 * 1024 ** 3 }), "20.0 GB (100%)"); // 비율은 100%로 제한
   assert.equal(memLabel({ used: 0, total: 16 * 1024 ** 3 }), " 0.0 GB ( 0%)");
-  assert.equal(pressureLabel("normal"), "Pressure normal  ");
-  assert.equal(pressureLabel("critical"), "Pressure critical");
+  assert.equal(pressureLabel("normal"), "normal  ");
+  assert.equal(pressureLabel("critical"), "critical");
   const G = 1024 ** 3;
   assert.equal(memTooltip({ used: 12 * G, total: 16 * G, app: 8 * G, wired: 2.5 * G, compressed: 1.5 * G, pressure: "warning" }),
     "메모리 사용 12.0 / 16.0 GB (75%)\n앱 8.0 · 와이어드 2.5 · 압축 1.5 GB\nPressure warning");

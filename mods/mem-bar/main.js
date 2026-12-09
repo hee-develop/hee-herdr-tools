@@ -10,6 +10,9 @@ const MEM_SCRIPT = "sysctl -n hw.memsize vm.pagesize vm.page_pageable_internal_c
 // Orange family: light → deep as pressure rises (pressure dot and text; the "RAM" label also turns warning/critical orange).
 const ORANGE = { fill: "#f97316", track: "#f9731633", normal: "#fdba74", warning: "#f97316", critical: "#c2410c" };
 const GAUGE_W = 38;
+// Gauges and the pressure dot sit about 1px below the digits' visual center when box-centered,
+// so a 2px bottom margin lifts them by 1px (items_center centers the margin box).
+const LIFT = 2;
 
 // Claude Code usage limits, cached by ~/.claude/statusline-command.sh on each status line render.
 const RATE_FILE = "/.claude/state/rate-limits.json";
@@ -118,7 +121,7 @@ export default class MemBar extends View {
     const ratio = clampRatio(pct / 100);
     const hot = isHot(pct);
     const gauge = row
-      .child(div().w(RATE_GAUGE_W).h(6).rounded(3).bg(pal.track)
+      .child(div().w(RATE_GAUGE_W).h(6).mb(LIFT).rounded(3).bg(pal.track)
         .child(div().h_full().w(gaugeWidth(RATE_GAUGE_W, ratio)).rounded(3).bg(hot ? pal.hot : pal.fill).transition("width", 400)))
       .child(div().text_color(hot ? pal.hot : t.muted).child(fmtPct(pct)));
     const left = fmtLeft(w.left);
@@ -160,11 +163,11 @@ export default class MemBar extends View {
     // "RAM" label, gauge, amount, then the pressure dot and text. Hover shows the breakdown.
     return h_flex().id("ram").gap(10).items_center().tooltip(memTooltip(m))
       .child(div().text_color(m.pressure === "normal" ? t.dim : dot).child("RAM"))
-      .child(div().w(GAUGE_W).h(6).rounded(3).bg(ORANGE.track)
+      .child(div().w(GAUGE_W).h(6).mb(LIFT).rounded(3).bg(ORANGE.track)
         .child(div().h_full().w(gaugeWidth(GAUGE_W, ratio)).rounded(3).bg(ORANGE.fill).transition("width", 400)))
       .child(div().child(memLabel(m)))
       .child(h_flex().gap(6).items_center()
-        .child(div().size(6).rounded(3).bg(dot))
+        .child(div().size(6).mb(LIFT).rounded(3).bg(dot))
         .child(div().text_color(m.pressure === "normal" ? t.muted : dot).child(pressureLabel(m.pressure))));
   }
 }

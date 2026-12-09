@@ -68,7 +68,8 @@ export function memLabel(m) {
   return `${fmtGb(m.used)} GB (${String(Math.round(ratio * 100)).padStart(2)}%)`;
 }
 
-export const pressureLabel = (pressure) => `Pressure ${pressure.padEnd(8)}`;
+// 압력 글자(normal·warning·critical). 값이 바뀌어도 바 폭이 흔들리지 않게 8자로 맞춘다.
+export const pressureLabel = (pressure) => pressure.padEnd(8);
 
 
 // 캐시 파일이 갱신된 지 얼마나 됐는지(초 단위 나이): N초 전 · N분 전 · N시간 전 · N일 전
