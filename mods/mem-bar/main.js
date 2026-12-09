@@ -14,10 +14,8 @@ const GAUGE_W = 38;
 // Claude Code usage limits, cached by ~/.claude/statusline-command.sh on each status line render.
 const RATE_FILE = "/.claude/state/rate-limits.json";
 // Blue family, so usage reads as a separate group from the orange RAM gauge.
-// pill: translucent (about 30% alpha) so a normal usage reads quietly; hot (90%+) stays solid red.
-const BLUE = { pill: "#60a5fa4d", hot: "#ef4444" };
-// Usage percent is a pill: the group color as background; theme text on it (white on the red hot state).
-const PILL_HOT_TEXT = "#ffffff";
+const BLUE = { fill: "#60a5fa", track: "#60a5fa33", hot: "#ef4444" };
+const RATE_GAUGE_W = 48;
 
 // Antigravity quota from `agy usage --json` (a network call, ~4s), so polled less often than the 5s refresh.
 // PATH includes ~/.local/bin because herdr's exec environment may not have the login shell PATH.
@@ -25,7 +23,7 @@ const PILL_HOT_TEXT = "#ffffff";
 const AGY_SCRIPT = `PATH="$HOME/.local/bin:$PATH"; command -v agy >/dev/null || { echo ${AGY_MISSING}; exit 0; }; agy usage --json 2>&1 </dev/null`;
 const AGY_EVERY_MS = 60000;
 // Violet family: Antigravity reads as its own group, apart from blue Claude and orange RAM.
-const VIOLET = { pill: "#a78bfa4d", hot: "#ef4444" };
+const VIOLET = { fill: "#a78bfa", track: "#a78bfa33", hot: "#ef4444" };
 
 // props { menu: true }로 열린 인스턴스는 사용량 영역의 우클릭 팝업이고(menu.js), 그 외는 바다.
 export default class MemBar extends View {
@@ -111,15 +109,20 @@ export default class MemBar extends View {
     return bar;
   }
 
-  // One usage window: label, percent on a colored pill, time left. pal: { pill, hot }.
+  // One usage window: label, gauge, percent, time left. pal: { fill, track, hot }.
   usageItem(label, w, t, pal) {
     const pct = w?.pct;
-    const row = h_flex().gap(6).items_center().child(div().text_color(t.dim).child(label));
+    // gap(6) between gauge, percent and time keeps both sides of the percent equal; label gets mr(4) → 10px (about one character) before the gauge.
+    const row = h_flex().gap(6).items_center().child(div().mr(4).text_color(t.dim).child(label));
     if (pct == null) return row.child(div().child("--"));
+    const ratio = clampRatio(pct / 100);
     const hot = isHot(pct);
-    const pill = row.child(div().px(5).rounded(3).bg(hot ? pal.hot : pal.pill).text_color(hot ? PILL_HOT_TEXT : t.foreground).child(fmtPct(pct)));
+    const gauge = row
+      .child(div().w(RATE_GAUGE_W).h(6).rounded(3).bg(pal.track)
+        .child(div().h_full().w(gaugeWidth(RATE_GAUGE_W, ratio)).rounded(3).bg(hot ? pal.hot : pal.fill).transition("width", 400)))
+      .child(div().text_color(hot ? pal.hot : t.muted).child(fmtPct(pct)));
     const left = fmtLeft(w.left);
-    return left ? pill.child(div().text_color(t.dim).child(left)) : pill;
+    return left ? gauge.child(div().text_color(t.dim).child(left)) : gauge;
   }
 
   rateGroup(r, t) {
