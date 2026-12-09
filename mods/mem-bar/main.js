@@ -146,8 +146,7 @@ export default class MemBar extends View {
         cx.stop_propagation();
         openOverlay({ mod: "mem-bar", kind: "popup", at: "pointer", width: 220, height: 60, props: { menu: true, updatedAt: this.agyAt, account: "Antigravity" } });
       });
-    groups.forEach((x, i) => {
-      if (i > 0) g = g.child(div().w(1).h(10).mx(2).bg(t.border));
+    groups.forEach((x) => {
       // "AG" prefix on each group name so Antigravity's Claude/GPT reads apart from Claude Code's own usage.
       g = g.child(div().text_color(t.foreground).child(`AG ${x.label}`))
         .child(item("주간", x.d7));
