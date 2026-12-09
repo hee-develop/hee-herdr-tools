@@ -112,11 +112,11 @@ export default class MemBar extends View {
     return bar;
   }
 
-  // One usage window: label, gauge, percent, time left. pal: { fill, track, hot }.
-  usageItem(label, w, t, pal) {
+  // One usage window (weekly): gauge, percent, time left. pal: { fill, track, hot }.
+  usageItem(w, t, pal) {
     const pct = w?.pct;
-    // gap(6) between gauge, percent and time keeps both sides of the percent equal; label gets mr(4) → 10px (about one character) before the gauge.
-    const row = h_flex().gap(6).items_center().child(div().mr(4).text_color(t.dim).child(label));
+    // gap(6) between gauge, percent and time keeps both sides of the percent equal.
+    const row = h_flex().gap(6).items_center();
     if (pct == null) return row.child(div().child("--"));
     const ratio = clampRatio(pct / 100);
     const hot = isHot(pct);
@@ -129,7 +129,7 @@ export default class MemBar extends View {
   }
 
   rateGroup(r, t) {
-    const item = (label, w) => this.usageItem(label, w, t, BLUE);
+    const item = (w) => this.usageItem(w, t, BLUE);
     // Only the weekly window is shown (the 5-hour window is parsed but left off the bar).
     // Right-click on the usage group opens the refresh menu; stop_propagation because the bar block is a window_drag.
     return h_flex().id("rate-usage").gap(10).items_center()
@@ -138,21 +138,22 @@ export default class MemBar extends View {
         openOverlay({ mod: "mem-bar", kind: "popup", at: "pointer", width: 220, height: 60, props: { menu: true, updatedAt: this.rate?.updatedAt ?? null, account: this.rate?.account ?? null } });
       })
       .child(div().text_color(t.foreground).child("Claude"))
-      .child(item("주간", r.d7));
+      .child(item(r.d7));
   }
 
-  // Antigravity groups (Gemini, Claude/GPT), each with its 주간 window. Right-click refreshes like the Claude group.
+  // Antigravity groups (Gemini, Claude/GPT), each with its weekly window, separated by a middle dot. Right-click refreshes like the Claude group.
   agyGroup(groups, t) {
-    const item = (label, w) => this.usageItem(label, w, t, VIOLET);
+    const item = (w) => this.usageItem(w, t, VIOLET);
     let g = h_flex().id("agy-usage").gap(10).items_center()
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         openOverlay({ mod: "mem-bar", kind: "popup", at: "pointer", width: 220, height: 60, props: { menu: true, updatedAt: this.agyAt, account: "Antigravity" } });
       });
-    groups.forEach((x) => {
+    groups.forEach((x, i) => {
+      if (i > 0) g = g.child(div().text_color(t.dim).child("·"));
       // "AG" prefix on each group name so Antigravity's Claude/GPT reads apart from Claude Code's own usage.
       g = g.child(div().text_color(t.foreground).child(`AG ${x.label}`))
-        .child(item("주간", x.d7));
+        .child(item(x.d7));
     });
     return g;
   }
