@@ -222,6 +222,7 @@
     {
       "id": "topbar",
       "type": "row",
+      "resizable": false,
       "size": {
         "px": 24
       },
