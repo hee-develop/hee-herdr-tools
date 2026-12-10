@@ -25,7 +25,10 @@ macOS용 Herdr에 붙이는 개인 mod 모음입니다. 구조와 설치 방법�
 ## Git·PR
 
 - 원격은 개인 계정의 저장소입니다. 활성 gh 계정이 회사 계정일 수 있으므로 계정을 전환하지 않고, gh 명령에는 개인 계정의 토큰을 지정합니다(`GH_TOKEN=$(gh auth token -u <개인 계정>)`).
-- 커밋 제목은 Conventional Commits를 따릅니다. 접두어(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` 등)는 영어로, 제목은 한글로 씁니다. 예: `docs: 저장소 CLAUDE.md 추가`
+- 커밋 제목은 Conventional Commits를 따릅니다. 접두어(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` 등)는 영어로, 제목은 한글로 씁니다. 예: `docs: 저장소 CLAUDE.md 추가` 이 규칙은 브랜치의 커밋에만 적용됩니다. main에는 PR 제목이 남습니다.
 - PR 제목에는 접두어를 붙이지 않고 평문으로 씁니다. 예: `CLAUDE.md 추가`, `알림 헬퍼가 알림을 보내지 못하는 문제 수정`, `herdr 세션을 읽으면 macOS의 알림을 제거하는 기능 추가`
 - 병합은 squash만 허용됩니다. 작업은 브랜치에서 하고 PR로 병합합니다.
+- 저장소 설정이 squash 커밋 제목으로 PR 제목을, 본문으로 브랜치 커밋 메시지 목록을 씁니다. 그래서 `gh pr merge --squash`에 `--subject`를 넣지 않습니다. 넣으면 설정을 덮어써서 main 제목이 PR 제목과 달라집니다.
+- `--body ""`로 본문을 비우지 않습니다. 브랜치 커밋 본문과 `Co-Authored-By` 트레일러가 main에서 사라집니다.
+- main에 남는 제목은 PR 제목 하나뿐이고 병합 뒤에는 고칠 수 없으므로, 병합 전에 PR 제목에 접두어가 없는지 확인합니다.
 - 버그 수정 PR 본문은 `문제`, `기대결과`, `확인` 순서로 쓰고, 확인하지 못한 것은 `확인`에 적습니다.
