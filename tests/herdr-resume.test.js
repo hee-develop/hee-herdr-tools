@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RESUME = join(ROOT, "extensions", "herdr-resume", "herdr-resume.sh");
 const REGISTER = join(ROOT, "extensions", "herdr-resume", "register-hooks.sh");
+const INSTALLER = join(ROOT, "scripts", "hee-herdr-tools.sh");
 const hasJq = spawnSync("jq", ["--version"]).status === 0;
+const hasRsync = spawnSync("rsync", ["--version"]).status === 0;
 
 // 훅 환경변수가 새어 들어가지 않게 지운 환경
 function cleanEnv(extra = {}) {
@@ -260,4 +262,58 @@ test("register-hooks: 깨진 JSON은 종료코드 2이고 그 파일은 그대�
     assert.equal(readJson(f.files.claude).hooks.SessionStart.length, 2);
     assert.equal(register(f.home, "--check").status, 2);
   } finally { f.cleanup(); }
+});
+
+// ---- 설치 스크립트 연동 ----
+function installFixture() {
+  const t = tmp("herdr-resume-install-");
+  mkdirSync(join(t.dir, ".config", "herdr-app"), { recursive: true });
+  mkdirSync(join(t.dir, ".claude"), { recursive: true });
+  writeFileSync(join(t.dir, ".claude", "settings.json"), "{}\n");
+  return t;
+}
+
+function installer(home, ...args) {
+  return spawnSync("sh", [INSTALLER, ...args], { env: { ...process.env, HEE_HERDR_TOOLS_HOME: home }, encoding: "utf8" });
+}
+
+const canInstall = hasJq && hasRsync;
+
+test("install --only herdr-resume: 스크립트를 755로 복사하고 훅을 등록하며 status에 반영된다", { skip: !canInstall }, () => {
+  const t = installFixture();
+  try {
+    const dst = join(t.dir, ".claude", "scripts", "herdr-resume.sh");
+    let s = installer(t.dir, "status");
+    assert.match(s.stdout, /\[홈에 없음\]\s+extensions\/herdr-resume\/herdr-resume\.sh/);
+    assert.match(s.stdout, /herdr-resume 훅이 등록되지 않음/);
+    const r = installer(t.dir, "install", "--only", "herdr-resume");
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(dst, "utf8"), readFileSync(RESUME, "utf8"));
+    assert.equal(statSync(dst).mode & 0o777, 0o755);
+    assert.equal(readJson(join(t.dir, ".claude", "settings.json")).hooks.SessionStart.length, 1);
+    assert.equal(register(t.dir, "--check").status, 0);
+    s = installer(t.dir, "status");
+    assert.doesNotMatch(s.stdout, /extensions\/herdr-resume|herdr-resume 훅/);
+  } finally { t.cleanup(); }
+});
+
+test("install --no-register-hooks: 스크립트만 복사하고 훅은 등록하지 않는다", { skip: !canInstall }, () => {
+  const t = installFixture();
+  try {
+    const r = installer(t.dir, "install", "--only", "herdr-resume", "--no-register-hooks");
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(existsSync(join(t.dir, ".claude", "scripts", "herdr-resume.sh")));
+    assert.equal(readFileSync(join(t.dir, ".claude", "settings.json"), "utf8"), "{}\n");
+    assert.equal(register(t.dir, "--check").status, 1);
+  } finally { t.cleanup(); }
+});
+
+test("install --dry-run: 아무것도 쓰지 않는다", { skip: !canInstall }, () => {
+  const t = installFixture();
+  try {
+    const r = installer(t.dir, "install", "--only", "herdr-resume", "--dry-run");
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!existsSync(join(t.dir, ".claude", "scripts")));
+    assert.equal(readFileSync(join(t.dir, ".claude", "settings.json"), "utf8"), "{}\n");
+  } finally { t.cleanup(); }
 });
