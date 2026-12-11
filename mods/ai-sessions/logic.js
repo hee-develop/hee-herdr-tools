@@ -415,58 +415,75 @@ export function buildRows(items, running, terminals, nowMs) {
   return rows.sort((a, b) => b.mtime - a.mtime || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-// 필터(tool 그룹끼리는 OR, 그 밖과는 AND). 상태는 shared("ai-sessions.filters")에 이 키들의 문자열 배열로 둔다.
+// 필터: 서비스(OR) AND 상태 AND 기간 AND 현재 space.
+// 상태는 shared("ai-sessions.filters")에 { tools, status, period, currentSpace } 객체로 둔다(shared.json에 저장되어 재시작 뒤에도 남는다).
 export const FILTERS_KEY = "ai-sessions.filters";
-// group: 메뉴에서 같은 그룹끼리 묶고 그룹 사이에 구분선을 긋는다. "status"는 둘 중 하나만 켤 수 있는 그룹이다.
-// tool: "tool" 그룹 항목이 거르는 세션 도구(TOOLS의 key)이고, 메뉴에서 라벨 앞에 그 도구 아이콘을 그린다.
-export const FILTER_ITEMS = [
-  ...TOOLS.map((t) => ({ key: t.key, label: t.label, group: "tool", tool: t.key })),
-  { key: "running", label: "실행 중", group: "status" },
-  { key: "notRunning", label: "실행 중이 아님", group: "status" },
-  { key: "today", label: "오늘 사용함", group: "other" },
-  { key: "currentSpace", label: "현재 space 폴더", group: "other" },
+// 활성화 상태: running은 터미널이 열려 있는 세션(row.address 있음), ended는 없는 세션.
+export const STATUS_OPTIONS = [
+  { key: "running", label: "실행 중" },
+  { key: "ended", label: "종료됨" },
+  { key: "all", label: "모두" },
 ];
-const EXCLUSIVE = { running: "notRunning", notRunning: "running" };
+// 세션 활성화 기간: 행의 mtime이 now - ms 이후인 것만. ms가 null이면 기간으로 거르지 않는다.
+export const PERIOD_OPTIONS = [
+  { key: "24h", label: "~24h", ms: 24 * 3600000 },
+  { key: "72h", label: "~72h", ms: 72 * 3600000 },
+  { key: "1w", label: "~1w", ms: 7 * 24 * 3600000 },
+  { key: "all", label: "all", ms: null },
+];
+export const DEFAULT_FILTERS = Object.freeze({ tools: Object.freeze([]), status: "all", period: "1w", currentSpace: false });
 
-// shared에서 읽은 값을 정리한다: 배열이 아니거나 모르는 값, 중복은 무시하고, 배타 쌍은 먼저 나온 것만 남긴다.
+// shared에서 읽은 무엇이든 완전한 필터 객체로 바꾼다. 모르는 값·잘못된 타입은 기본값이고, tools는 TOOLS의 key만 중복 없이 TOOLS 순서로 남긴다.
+// 예전 배열 형식(["claude", "running", "today", "currentSpace", "notRunning", ...])은 옮긴다:
+// 도구 키는 tools, running은 status running, notRunning은 ended(둘 다 있으면 먼저 나온 것), currentSpace는 true, today는 버리고 기간은 기본값.
 export function normalizeFilters(value) {
-  if (!Array.isArray(value)) return [];
-  const out = [];
-  for (const k of value) {
-    if (!FILTER_ITEMS.some((f) => f.key === k) || out.includes(k) || out.includes(EXCLUSIVE[k])) continue;
-    out.push(k);
+  const out = { tools: [], status: DEFAULT_FILTERS.status, period: DEFAULT_FILTERS.period, currentSpace: false };
+  let tools = [];
+  if (Array.isArray(value)) {
+    tools = value;
+    let statusSet = false;
+    for (const k of value) {
+      if (!statusSet && (k === "running" || k === "notRunning")) { out.status = k === "running" ? "running" : "ended"; statusSet = true; }
+      if (k === "currentSpace") out.currentSpace = true;
+    }
+  } else if (value && typeof value === "object") {
+    if (Array.isArray(value.tools)) tools = value.tools;
+    if (STATUS_OPTIONS.some((o) => o.key === value.status)) out.status = value.status;
+    if (PERIOD_OPTIONS.some((o) => o.key === value.period)) out.period = value.period;
+    out.currentSpace = value.currentSpace === true;
   }
+  out.tools = TOOLS.map((t) => t.key).filter((k) => tools.includes(k));
   return out;
 }
 
-// 키를 켜거나 끈 새 배열. running과 notRunning은 서로 배타라 하나를 켜면 다른 하나가 꺼진다.
-export function toggleFilter(list, key) {
-  const cur = normalizeFilters(list);
-  if (!FILTER_ITEMS.some((f) => f.key === key)) return cur;
-  if (cur.includes(key)) return cur.filter((k) => k !== key);
-  return [...cur.filter((k) => k !== EXCLUSIVE[key]), key];
+// 기본값과 다른 조건의 수: 켠 서비스 수 + 상태가 모두가 아님 + 기간이 기본이 아님 + 현재 space 폴더.
+export function activeFilterCount(filters) {
+  const f = normalizeFilters(filters);
+  return f.tools.length + (f.status !== DEFAULT_FILTERS.status ? 1 : 0) + (f.period !== DEFAULT_FILTERS.period ? 1 : 0) + (f.currentSpace ? 1 : 0);
 }
 
-// 오늘 로컬 0시(ms).
-export function startOfDay(nowMs) {
-  const d = new Date(nowMs);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+// 서비스를 켜거나 끈 새 필터. 모르는 key는 무시한다.
+export function toggleTool(filters, key) {
+  const f = normalizeFilters(filters);
+  if (!TOOLS.some((t) => t.key === key)) return f;
+  return normalizeFilters({ ...f, tools: f.tools.includes(key) ? f.tools.filter((k) => k !== key) : [...f.tools, key] });
 }
 
-// 행 필터. 켜진 서비스 중 하나(OR)이면서 나머지 조건을 모두(AND) 만족하는 행만 남긴다.
+// 상태·기간·현재 space 중 일부를 바꾼 새 필터(잘못된 값은 기본값이 된다).
+export function setFilter(filters, patch) {
+  return normalizeFilters({ ...normalizeFilters(filters), ...patch });
+}
+
+// 행 필터. 켠 서비스 중 하나(OR)이면서 상태, 기간, 현재 space를 모두(AND) 만족하는 행만 남긴다.
 // spaceOf(row)는 행의 space id(없으면 null), activeSpaceId는 지금 보는 space.
 export function applyFilters(rows, filters, { now, spaceOf, activeSpaceId }) {
-  const f = new Set(normalizeFilters(filters));
-  if (!f.size) return rows;
-  const today = startOfDay(now);
-  const tools = new Set(FILTER_ITEMS.filter((i) => i.group === "tool" && f.has(i.key)).map((i) => i.tool));
+  const f = normalizeFilters(filters);
+  const since = PERIOD_OPTIONS.find((o) => o.key === f.period)?.ms;
   return rows.filter((r) =>
-    (!tools.size || tools.has(r.tool))
-    && (!f.has("running") || Boolean(r.address))
-    && (!f.has("notRunning") || !r.address)
-    && (!f.has("today") || r.mtime >= today)
-    && (!f.has("currentSpace") || (activeSpaceId != null && spaceOf(r) === activeSpaceId)));
+    (!f.tools.length || f.tools.includes(r.tool))
+    && (f.status === "all" || (f.status === "running") === Boolean(r.address))
+    && (since == null || r.mtime >= now - since)
+    && (!f.currentSpace || (activeSpaceId != null && spaceOf(r) === activeSpaceId)));
 }
 
 // 로컬 시각 "HH:MM"(withSeconds면 "HH:MM:SS", 24시간).
@@ -476,16 +493,14 @@ export function fmtClock(ms, withSeconds = false) {
   return `${p(d.getHours())}:${p(d.getMinutes())}${withSeconds ? `:${p(d.getSeconds())}` : ""}`;
 }
 
-// 필터 팝업 메뉴 치수(px): 바깥 여백, 항목 높이, 구분선.
-export const MENU = { pad: 6, item: 26, divider: 9 };
-// 구분선 개수: 필터 그룹 사이마다 하나, 그리고 "필터 모두 끄기" 앞에 하나.
-export function menuDividers() {
-  let n = 1;
-  for (let i = 1; i < FILTER_ITEMS.length; i++) if (FILTER_ITEMS[i].group !== FILTER_ITEMS[i - 1].group) n++;
-  return n;
-}
+// 필터 팝업 메뉴 치수(px). 위에서부터 서비스, 활성화 상태, 세션 활성화 기간, 기타 네 섹션과 "필터 초기화"를 쌓는다.
+// 섹션마다 제목 줄(title) 하나와 내용 줄 하나가 있고, 섹션 사이와 "필터 초기화" 앞에 구분선(divider)이 있다.
+// 내용 줄 높이: icons(서비스 아이콘 버튼 줄), seg(세그먼트 토글), item(체크 항목과 초기화). 폭은 세그먼트 4칸이 잘리지 않게 정한다.
+export const MENU = { width: 240, pad: 8, title: 20, icons: 32, seg: 28, item: 26, divider: 9 };
+export const MENU_SECTIONS = 4;
+export function menuDividers() { return MENU_SECTIONS; } // 섹션 사이 3개 + 초기화 앞 1개
 export function menuHeight() {
-  return MENU.pad * 2 + MENU.item * (FILTER_ITEMS.length + 1) + MENU.divider * menuDividers();
+  return MENU.pad * 2 + MENU.title * MENU_SECTIONS + MENU.icons + MENU.seg * 2 + MENU.item * 2 + MENU.divider * menuDividers();
 }
 
 // 이어서 여는 명령(tab.new의 argv).

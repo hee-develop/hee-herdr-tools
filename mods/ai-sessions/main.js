@@ -2,7 +2,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, exec, home, layout, notify, openOverlay, panes, props, shared, run, spaces, terminals, theme, window } from "herdr";
 import {
-  LIMITS, FILTERS_KEY, normalizeFilters, applyFilters, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
+  LIMITS, FILTERS_KEY, MENU, normalizeFilters, applyFilters, activeFilterCount, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
   mapRunning, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
@@ -149,7 +149,7 @@ export default class AiSessions extends View {
   }
 
   openMenu() {
-    openOverlay({ mod: "ai-sessions", kind: "popup", at: "pointer", width: 220, height: menuHeight(), props: { menu: true } });
+    openOverlay({ mod: "ai-sessions", kind: "popup", at: "pointer", width: MENU.width, height: menuHeight(), props: { menu: true } });
   }
 
   // 실행 중이면 그 터미널로 이동, 아니면 저장 세션을 새 탭에서 이어서 연다.
@@ -234,6 +234,7 @@ export default class AiSessions extends View {
     const now = Date.now();
     const all = buildRows([...this.byTool.claude, ...this.byTool.codex, ...this.byTool.agy], running, terms, now);
     const filters = normalizeFilters(shared(FILTERS_KEY));
+    const filterCount = activeFilterCount(filters);
     const activeSpaceId = spaceList.find((s) => s.active)?.id ?? null;
 
     // 행의 space: 실행 중이면 터미널이 속한 space, 아니면 작업 폴더와 맞는 space.
@@ -258,16 +259,16 @@ export default class AiSessions extends View {
         this.width = size.width;
         if (was !== this.width < NARROW) cx.notify();
       });
-    const body = narrow ? this.narrowList(t, rows, info, now) : this.wideList(t, rows, info, now, filters.length > 0);
-    return narrow ? root.child(body) : root.child(this.header(t, filters.length)).child(body);
+    const body = narrow ? this.narrowList(t, rows, info, now) : this.wideList(t, rows, info, now, all.length > 0);
+    return narrow ? root.child(body) : root.child(this.header(t, filterCount)).child(body);
   }
 
-  wideList(t, rows, info, now, filtered) {
+  wideList(t, rows, info, now, hasRows) {
     const h = home();
     const list = v_flex().id("ai-sessions-list").flex_1().min_h(0).px(8).overflow_y_scrollbar().mode("hover");
     if (rows.length === 0) {
-      // 아직 한 번도 읽지 않았으면 필터와 상관없이 불러오는 중이라고 알린다.
-      const text = !this.loaded ? "세션을 불러오는 중입니다." : filtered ? "조건에 맞는 세션이 없습니다." : "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다.";
+      // 아직 한 번도 읽지 않았으면 불러오는 중, 필터 전에 행이 있었으면 조건 불일치, 필터 전에도 없으면 기본 안내.
+      const text = !this.loaded ? "세션을 불러오는 중입니다." : hasRows ? "조건에 맞는 세션이 없습니다." : "표시할 세션이 없습니다. 최근 30일 안의 Claude Code·Codex·agy 세션이 여기에 나타납니다.";
       return list.child(div().px(8).py(6).text_size(12).line_height("18px").text_color(t.dim).child(text));
     }
     return list.children(rows.map((row) => {
