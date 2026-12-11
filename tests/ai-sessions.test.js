@@ -7,7 +7,7 @@ import path from "node:path";
 import {
   CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isModShown,
-  mapRunning, buildRows, normalizeFilters, toggleFilter, applyFilters, startOfDay, fmtClock, menuHeight, menuDividers, MENU, FILTER_ITEMS, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
+  mapRunning, buildRows, normalizeFilters, toggleTool, setFilter, activeFilterCount, applyFilters, DEFAULT_FILTERS, PERIOD_OPTIONS, fmtClock, menuHeight, menuDividers, MENU, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
 } from "../mods/ai-sessions/logic.js";
 
 const sh = (script, ...args) => execFileSync("/bin/sh", ["-c", script, "ai-sessions", ...args], { encoding: "utf8", maxBuffer: 16 << 20 });
@@ -441,41 +441,97 @@ test("isModShown: 사이드바 등에 직접 배치하면 보이고, 레이아�
 // ---------------------------------------------------------------------------
 // 필터와 시각
 
-test("normalizeFilters·toggleFilter: 잘못된 값 무시, running/notRunning 배타", () => {
-  assert.deepEqual(normalizeFilters(undefined), []);
-  assert.deepEqual(normalizeFilters("running"), []);
-  assert.deepEqual(normalizeFilters(["x", "today", "today", 3, "running", "notRunning"]), ["today", "running"]);
-  assert.deepEqual(toggleFilter([], "running"), ["running"]);
-  assert.deepEqual(toggleFilter(["running", "today"], "notRunning"), ["today", "notRunning"]);
-  assert.deepEqual(toggleFilter(["notRunning"], "running"), ["running"]);
-  assert.deepEqual(toggleFilter(["running", "today"], "running"), ["today"]);
-  assert.deepEqual(toggleFilter(["today"], "currentSpace"), ["today", "currentSpace"]);
-  assert.deepEqual(toggleFilter(["today"], "bogus"), ["today"]);
-  assert.deepEqual(toggleFilter(null, "today"), ["today"]);
+const F = (over = {}) => ({ tools: [], status: "all", period: "1w", currentSpace: false, ...over });
+
+test("normalizeFilters: 무엇이 와도 완전한 객체, 잘못된 값은 기본값", () => {
+  assert.deepEqual(DEFAULT_FILTERS, F());
+  for (const v of [undefined, null, "running", 3, true, {}, []]) assert.deepEqual(normalizeFilters(v), F());
+  assert.deepEqual(normalizeFilters({ tools: "claude", status: "x", period: 7, currentSpace: "yes" }), F());
+  assert.deepEqual(normalizeFilters({ status: "running", period: "24h", currentSpace: true }), F({ status: "running", period: "24h", currentSpace: true }));
+  assert.deepEqual(normalizeFilters({ status: "ended", period: "all" }), F({ status: "ended", period: "all" }));
+  // 반환값은 매번 새 객체라 기본값 상수를 오염시키지 않는다.
+  normalizeFilters(undefined).tools.push("claude");
+  assert.deepEqual(DEFAULT_FILTERS.tools, []);
 });
 
-test("applyFilters: 조건은 AND", () => {
+test("normalizeFilters: tools는 TOOLS key만, 중복 제거, TOOLS 순서", () => {
+  assert.deepEqual(normalizeFilters({ tools: ["agy", "x", "claude", "agy", 3, "codex"] }).tools, ["claude", "codex", "agy"]);
+  assert.deepEqual(normalizeFilters({ tools: ["codex", "codex"] }).tools, ["codex"]);
+  assert.deepEqual(normalizeFilters({ tools: ["running", "today"] }).tools, []);
+});
+
+test("normalizeFilters: 예전 배열 형식 이전", () => {
+  assert.deepEqual(normalizeFilters(["claude", "running", "today", "currentSpace"]), F({ tools: ["claude"], status: "running", currentSpace: true }));
+  assert.deepEqual(normalizeFilters(["notRunning"]), F({ status: "ended" }));
+  assert.deepEqual(normalizeFilters(["notRunning", "running"]), F({ status: "ended" }));
+  assert.deepEqual(normalizeFilters(["running", "notRunning"]), F({ status: "running" }));
+  assert.deepEqual(normalizeFilters(["today"]), F());
+  assert.deepEqual(normalizeFilters(["agy", "x", "codex", "agy"]), F({ tools: ["codex", "agy"] }));
+});
+
+test("toggleTool·setFilter: 새 객체를 돌려주고 잘못된 값은 무시", () => {
+  assert.deepEqual(toggleTool(undefined, "codex"), F({ tools: ["codex"] }));
+  assert.deepEqual(toggleTool(F({ tools: ["codex"] }), "claude"), F({ tools: ["claude", "codex"] }));
+  assert.deepEqual(toggleTool(F({ tools: ["claude", "codex"] }), "claude"), F({ tools: ["codex"] }));
+  assert.deepEqual(toggleTool(F(), "bogus"), F());
+  assert.deepEqual(setFilter(F({ tools: ["agy"] }), { status: "ended" }), F({ tools: ["agy"], status: "ended" }));
+  assert.deepEqual(setFilter(F(), { period: "72h", currentSpace: true }), F({ period: "72h", currentSpace: true }));
+  assert.deepEqual(setFilter(F({ period: "all" }), { period: "bogus" }), F());
+});
+
+test("activeFilterCount: 기본값과 다른 조건 수", () => {
+  assert.equal(activeFilterCount(undefined), 0);
+  assert.equal(activeFilterCount(F()), 0);
+  assert.equal(activeFilterCount(F({ tools: ["claude", "agy"] })), 2);
+  assert.equal(activeFilterCount(F({ status: "running" })), 1);
+  assert.equal(activeFilterCount(F({ period: "1w" })), 0);
+  assert.equal(activeFilterCount(F({ period: "all" })), 1);
+  assert.equal(activeFilterCount(F({ currentSpace: true })), 1);
+  assert.equal(activeFilterCount(F({ tools: ["claude", "codex", "agy"], status: "ended", period: "24h", currentSpace: true })), 6);
+  assert.equal(activeFilterCount(["claude", "today", "running"]), 2); // 예전 형식도 센다(today는 버려짐)
+});
+
+test("applyFilters: 서비스 OR, 상태, 기간(경계 포함), 현재 space, 조합 AND", () => {
   const now = new Date(2026, 11, 8, 15, 30).getTime();
-  const midnight = new Date(2026, 11, 8, 0, 0).getTime();
-  assert.equal(startOfDay(now), midnight);
+  const H = 3600000;
   const rows = [
-    { key: "a", address: "t1", mtime: now - 1000 },
-    { key: "b", address: null, mtime: now - 2000 },
-    { key: "c", address: null, mtime: midnight - 1 },
-    { key: "d", address: "t2", mtime: midnight },
+    { key: "a", tool: "claude", address: "t1", mtime: now - 1000 },
+    { key: "b", tool: "codex", address: null, mtime: now - 24 * H },
+    { key: "c", tool: "claude", address: null, mtime: now - 24 * H - 1 },
+    { key: "d", tool: "agy", address: "t2", mtime: now - 72 * H },
+    { key: "e", tool: "codex", address: null, mtime: now - 7 * 24 * H },
+    { key: "f", tool: "agy", address: null, mtime: now - 7 * 24 * H - 1 },
+    { key: "g", tool: "claude", address: "t3", mtime: now - 20 * 24 * H },
   ];
-  const spaces = { a: "s1", b: "s2", c: "s1", d: "s1" };
+  const spaces = { a: "s1", b: "s2", c: "s1", d: "s1", e: "s1", f: "s1", g: "s2" };
   const ctx = { now, spaceOf: (r) => spaces[r.key], activeSpaceId: "s1" };
   const keys = (f) => applyFilters(rows, f, ctx).map((r) => r.key);
-  assert.deepEqual(keys([]), ["a", "b", "c", "d"]);
-  assert.deepEqual(keys(["running"]), ["a", "d"]);
-  assert.deepEqual(keys(["notRunning"]), ["b", "c"]);
-  assert.deepEqual(keys(["today"]), ["a", "b", "d"]);
-  assert.deepEqual(keys(["currentSpace"]), ["a", "c", "d"]);
-  assert.deepEqual(keys(["notRunning", "today", "currentSpace"]), []);
-  assert.deepEqual(keys(["running", "today", "currentSpace"]), ["a", "d"]);
-  assert.deepEqual(keys(["bogus"]), ["a", "b", "c", "d"]); // 잘못된 값은 무시
-  assert.deepEqual(applyFilters(rows, ["currentSpace"], { ...ctx, activeSpaceId: null }), []);
+  // 기본값(기간 1w): 7일 경계는 포함, 그보다 오래된 것은 제외
+  assert.deepEqual(keys(undefined), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(keys(F({ period: "all" })), ["a", "b", "c", "d", "e", "f", "g"]);
+  // 기간: 24h(경계 포함), 72h, 1w, all. 실행 중 세션도 같은 기준
+  assert.deepEqual(keys(F({ period: "24h" })), ["a", "b"]);
+  assert.deepEqual(keys(F({ period: "72h" })), ["a", "b", "c", "d"]);
+  assert.deepEqual(keys(F({ period: "1w" })), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(PERIOD_OPTIONS.map((o) => o.label), ["~24h", "~72h", "~1w", "all"]);
+  // 상태 셋
+  assert.deepEqual(keys(F({ period: "all", status: "running" })), ["a", "d", "g"]);
+  assert.deepEqual(keys(F({ period: "all", status: "ended" })), ["b", "c", "e", "f"]);
+  assert.deepEqual(keys(F({ period: "all", status: "all" })), ["a", "b", "c", "d", "e", "f", "g"]);
+  // 서비스: 하나, 둘(OR), 해당 서비스가 없으면 빈 목록
+  assert.deepEqual(keys(F({ period: "all", tools: ["claude"] })), ["a", "c", "g"]);
+  assert.deepEqual(keys(F({ period: "all", tools: ["claude", "codex"] })), ["a", "b", "c", "e", "g"]);
+  assert.deepEqual(applyFilters(rows.filter((r) => r.tool !== "agy"), F({ tools: ["agy"] }), ctx), []);
+  // 현재 space
+  assert.deepEqual(keys(F({ period: "all", currentSpace: true })), ["a", "c", "d", "e", "f"]);
+  assert.deepEqual(applyFilters(rows, F({ currentSpace: true }), { ...ctx, activeSpaceId: null }), []);
+  // 조합(AND)
+  assert.deepEqual(keys(F({ tools: ["claude", "agy"], status: "running", period: "72h", currentSpace: true })), ["a", "d"]);
+  assert.deepEqual(keys(F({ tools: ["codex"], status: "ended", period: "24h", currentSpace: true })), []);
+  assert.deepEqual(keys(F({ tools: ["claude"], status: "ended", period: "72h" })), ["c"]);
+  // 예전 배열 형식과 잘못된 값도 안전
+  assert.deepEqual(keys(["running", "today"]), ["a", "d"]);
+  assert.deepEqual(keys("bogus"), ["a", "b", "c", "d", "e"]);
 });
 
 test("fmtClock: 로컬 시각 두 자리 24시간", () => {
@@ -484,9 +540,10 @@ test("fmtClock: 로컬 시각 두 자리 24시간", () => {
   assert.equal(fmtClock(new Date(2026, 11, 8, 0, 0, 0).getTime(), true), "00:00:00");
 });
 
-test("menuHeight: 항목 4개 + 초기화 + 구분선 2개(상태 그룹 뒤, 초기화 앞) + 여백", () => {
-  assert.equal(FILTER_ITEMS.length, 4);
-  assert.deepEqual(FILTER_ITEMS.map((f) => f.group), ["status", "status", "other", "other"]);
-  assert.equal(menuDividers(), 2);
-  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 5 + MENU.divider * 2);
+test("menuHeight: 제목 4줄 + 서비스 아이콘 줄 + 세그먼트 2줄 + 항목 2줄(현재 space, 초기화) + 구분선 4개 + 여백", () => {
+  assert.equal(menuDividers(), 4);
+  assert.equal(menuHeight(), MENU.pad * 2 + MENU.title * 4 + MENU.icons + MENU.seg * 2 + MENU.item * 2 + MENU.divider * 4);
+  assert.equal(menuHeight(), 16 + 80 + 32 + 56 + 52 + 36);
+  assert.equal(menuHeight(), 272);
+  assert.equal(MENU.width, 192);
 });
