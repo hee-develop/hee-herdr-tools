@@ -15,6 +15,7 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 | [ai-sessions](mods/ai-sessions/README.md) | 오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
 | [system-notify](mods/system-notify/README.md) | Herdr의 macOS 알림 확장 |
 | [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
+| [herdr-resume](extensions/herdr-resume/README.md) | 재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행 |
 
 ## 설치와 사용
 
@@ -31,6 +32,7 @@ Herdr를 재시작한 뒤 `herdr-app do layout.switch --name my-main`으로 레�
 - 필요한 기능만 설치하려면 `install --only branch-switch,usage-bar`처럼 이름을 고릅니다. `my-main`까지 복사하려면 선택 목록에 `layout`을 넣으세요. 기존 레이아웃을 쓴다면 `usage-bar`·`keep-awake`처럼 화면에 배치하는 mod를 해당 레이아웃에 추가하세요.
 - `system-notify`와 함께 설치되는 [알림 헬퍼](extensions/notify-helper/README.md)는 Xcode Command Line Tools가 필요합니다. 헬퍼 빌드를 생략하려면 `--skip-notify`를 붙입니다.
 - `usage-bar`를 설치하면 Claude Code 상태줄이 사용량 캐시를 쓰도록 자동으로 패치합니다(기존 스크립트는 백업). 기존 상태줄과 `jq`가 필요하고, 패치하지 않으려면 `--no-patch-statusline`을 붙입니다. [상태줄 패치](extensions/statusline-patch/README.md)
+- `herdr-resume`을 설치하면 Claude Code·Codex·Antigravity CLI 설정에 복원 훅을 등록합니다(기존 설정은 백업). `jq`가 필요하고, 등록하지 않으려면 `--no-register-hooks`를 붙입니다. [herdr-resume](extensions/herdr-resume/README.md)
 - Antigravity 사용량은 `agy`(Antigravity CLI)가 `PATH` 또는 `~/.local/bin`에 있으면 함께 표시합니다.
 - 설치와 패치에서 바뀔 내용을 미리 보려면 `--dry-run`을 붙입니다.
 
