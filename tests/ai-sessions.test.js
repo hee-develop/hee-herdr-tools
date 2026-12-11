@@ -452,17 +452,22 @@ test("normalizeFilters·toggleFilter: 잘못된 값 무시, running/notRunning �
   assert.deepEqual(toggleFilter(["today"], "currentSpace"), ["today", "currentSpace"]);
   assert.deepEqual(toggleFilter(["today"], "bogus"), ["today"]);
   assert.deepEqual(toggleFilter(null, "today"), ["today"]);
+  // 서비스 키는 유효하고 서로 배타가 아니다.
+  assert.deepEqual(normalizeFilters(["claude", "codex", "claude", "agy"]), ["claude", "codex", "agy"]);
+  assert.deepEqual(toggleFilter(["claude"], "codex"), ["claude", "codex"]);
+  assert.deepEqual(toggleFilter(["claude", "codex"], "claude"), ["codex"]);
+  assert.deepEqual(toggleFilter(["claude", "running"], "notRunning"), ["claude", "notRunning"]);
 });
 
-test("applyFilters: 조건은 AND", () => {
+test("applyFilters: 서비스끼리는 OR, 그 밖의 조건과는 AND", () => {
   const now = new Date(2026, 11, 8, 15, 30).getTime();
   const midnight = new Date(2026, 11, 8, 0, 0).getTime();
   assert.equal(startOfDay(now), midnight);
   const rows = [
-    { key: "a", address: "t1", mtime: now - 1000 },
-    { key: "b", address: null, mtime: now - 2000 },
-    { key: "c", address: null, mtime: midnight - 1 },
-    { key: "d", address: "t2", mtime: midnight },
+    { key: "a", tool: "claude", address: "t1", mtime: now - 1000 },
+    { key: "b", tool: "codex", address: null, mtime: now - 2000 },
+    { key: "c", tool: "claude", address: null, mtime: midnight - 1 },
+    { key: "d", tool: "agy", address: "t2", mtime: midnight },
   ];
   const spaces = { a: "s1", b: "s2", c: "s1", d: "s1" };
   const ctx = { now, spaceOf: (r) => spaces[r.key], activeSpaceId: "s1" };
@@ -476,6 +481,12 @@ test("applyFilters: 조건은 AND", () => {
   assert.deepEqual(keys(["running", "today", "currentSpace"]), ["a", "d"]);
   assert.deepEqual(keys(["bogus"]), ["a", "b", "c", "d"]); // 잘못된 값은 무시
   assert.deepEqual(applyFilters(rows, ["currentSpace"], { ...ctx, activeSpaceId: null }), []);
+  // 서비스: 하나, 둘(OR), 상태와 AND, 해당 서비스 세션이 없으면 빈 목록
+  assert.deepEqual(keys(["claude"]), ["a", "c"]);
+  assert.deepEqual(keys(["claude", "codex"]), ["a", "b", "c"]);
+  assert.deepEqual(keys(["claude", "agy", "running"]), ["a", "d"]);
+  assert.deepEqual(keys(["claude", "notRunning"]), ["c"]);
+  assert.deepEqual(applyFilters(rows.filter((r) => r.tool !== "agy"), ["agy"], ctx), []);
 });
 
 test("fmtClock: 로컬 시각 두 자리 24시간", () => {
@@ -484,9 +495,9 @@ test("fmtClock: 로컬 시각 두 자리 24시간", () => {
   assert.equal(fmtClock(new Date(2026, 11, 8, 0, 0, 0).getTime(), true), "00:00:00");
 });
 
-test("menuHeight: 항목 4개 + 초기화 + 구분선 2개(상태 그룹 뒤, 초기화 앞) + 여백", () => {
-  assert.equal(FILTER_ITEMS.length, 4);
-  assert.deepEqual(FILTER_ITEMS.map((f) => f.group), ["status", "status", "other", "other"]);
-  assert.equal(menuDividers(), 2);
-  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 5 + MENU.divider * 2);
+test("menuHeight: 항목 7개 + 초기화 + 구분선 3개(서비스·상태 그룹 뒤, 초기화 앞) + 여백", () => {
+  assert.equal(FILTER_ITEMS.length, 7);
+  assert.deepEqual(FILTER_ITEMS.map((f) => f.group), ["tool", "tool", "tool", "status", "status", "other", "other"]);
+  assert.equal(menuDividers(), 3);
+  assert.equal(menuHeight(), MENU.pad * 2 + MENU.item * 8 + MENU.divider * 3);
 });

@@ -1,12 +1,13 @@
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, exec, home, layout, notify, openOverlay, panes, props, shared, run, spaces, terminals, theme, window } from "herdr";
 import {
-  TOOLS, LIMITS, FILTERS_KEY, normalizeFilters, applyFilters, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
+  LIMITS, FILTERS_KEY, normalizeFilters, applyFilters, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
   mapRunning, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
 import { renderMenu } from "./menu.js";
+import { toolIcon } from "./tool-icon.js";
 
 const MOD = "ai-sessions";
 // 저장 세션을 이 시간보다 오래 읽지 않았으면 다시 보이게 될 때 읽는다.
@@ -15,20 +16,6 @@ const STORED_EVERY_MS = 60000;
 const NARROW = 120;
 // 같은 세션을 연달아 눌러 탭이 두 개 생기지 않도록, 연 직후 이 시간 동안은 "여는 중"으로 두고 클릭을 무시한다.
 const OPENING_MS = 4000;
-// 도구 아이콘 타일 색(Claude 프로그램 표의 tile 색). 밝은 테마에서 흰 아이콘이 묻히지 않게 깐다.
-const TILE = "#1c1d21";
-
-const TOOL_BY_KEY = new Map(TOOLS.map((t) => [t.key, t]));
-
-function toolIcon(tool, size) {
-  const def = TOOL_BY_KEY.get(tool);
-  const tile = h_flex().size(size).flex_none().items_center().justify_center().rounded(4).bg(TILE);
-  if (!def) return tile;
-  // codex.svg는 흰 둥근 사각형이 이미 그려져 있어 타일을 가득 채우고, 나머지는 타일 안에 조금 작게 올린다.
-  const inner = tool === "codex" ? size : Math.round(size * 0.72);
-  return tile.child(image(def.icon).size(inner).flex_none());
-}
-
 // 사이드바 블록 하나로 Claude Code·Codex·Antigravity CLI 세션을 최근순으로 보여 주고, 눌러서 연다(실행 중이면 그 터미널로 이동).
 export default class AiSessions extends View {
   // props { menu: true }로 열린 인스턴스는 필터 팝업 메뉴이고(menu.js), 그 외는 세션 목록이다.

@@ -415,10 +415,12 @@ export function buildRows(items, running, terminals, nowMs) {
   return rows.sort((a, b) => b.mtime - a.mtime || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-// 필터(모두 AND). 상태는 shared("ai-sessions.filters")에 이 키들의 문자열 배열로 둔다.
+// 필터(tool 그룹끼리는 OR, 그 밖과는 AND). 상태는 shared("ai-sessions.filters")에 이 키들의 문자열 배열로 둔다.
 export const FILTERS_KEY = "ai-sessions.filters";
 // group: 메뉴에서 같은 그룹끼리 묶고 그룹 사이에 구분선을 긋는다. "status"는 둘 중 하나만 켤 수 있는 그룹이다.
+// tool: "tool" 그룹 항목이 거르는 세션 도구(TOOLS의 key)이고, 메뉴에서 라벨 앞에 그 도구 아이콘을 그린다.
 export const FILTER_ITEMS = [
+  ...TOOLS.map((t) => ({ key: t.key, label: t.label, group: "tool", tool: t.key })),
   { key: "running", label: "실행 중", group: "status" },
   { key: "notRunning", label: "실행 중이 아님", group: "status" },
   { key: "today", label: "오늘 사용함", group: "other" },
@@ -452,13 +454,16 @@ export function startOfDay(nowMs) {
   return d.getTime();
 }
 
-// 행 필터(AND). spaceOf(row)는 행의 space id(없으면 null), activeSpaceId는 지금 보는 space.
+// 행 필터. 켜진 서비스 중 하나(OR)이면서 나머지 조건을 모두(AND) 만족하는 행만 남긴다.
+// spaceOf(row)는 행의 space id(없으면 null), activeSpaceId는 지금 보는 space.
 export function applyFilters(rows, filters, { now, spaceOf, activeSpaceId }) {
   const f = new Set(normalizeFilters(filters));
   if (!f.size) return rows;
   const today = startOfDay(now);
+  const tools = new Set(FILTER_ITEMS.filter((i) => i.group === "tool" && f.has(i.key)).map((i) => i.tool));
   return rows.filter((r) =>
-    (!f.has("running") || Boolean(r.address))
+    (!tools.size || tools.has(r.tool))
+    && (!f.has("running") || Boolean(r.address))
     && (!f.has("notRunning") || !r.address)
     && (!f.has("today") || r.mtime >= today)
     && (!f.has("currentSpace") || (activeSpaceId != null && spaceOf(r) === activeSpaceId)));
