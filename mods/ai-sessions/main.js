@@ -211,10 +211,11 @@ export default class AiSessions extends View {
       .child(svg("mods/ai-sessions/refresh.svg").size(14).when(this.scanningStored, (el) => el.spin(900)));
     return h_flex().h(32).flex_none().px(8).items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
       .child("Sessions")
+      // 순서: 필터 버튼, 마지막 업데이트 시각, 새로고침 버튼(시각은 새로고침과 붙여 둔다).
       .child(h_flex().gap(2).items_center()
-        .when(this.updatedAt != null, (el) => el.child(div().id("ai-updated").mr(4).flex_none().text_size(11).text_color(t.dim)
-          .tooltip(`마지막 업데이트 ${fmtClock(this.updatedAt, true)}`).child(fmtClock(this.updatedAt))))
         .child(filterButton)
+        .when(this.updatedAt != null, (el) => el.child(div().id("ai-updated").mx(4).flex_none().text_size(11).text_color(t.dim)
+          .tooltip(`마지막 업데이트 ${fmtClock(this.updatedAt, true)}`).child(fmtClock(this.updatedAt))))
         .child(refresh));
   }
 
