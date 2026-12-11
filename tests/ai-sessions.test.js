@@ -545,5 +545,5 @@ test("menuHeight: 제목 4줄 + 서비스 아이콘 줄 + 세그먼트 2줄 + �
   assert.equal(menuHeight(), MENU.pad * 2 + MENU.title * 4 + MENU.icons + MENU.seg * 2 + MENU.item * 2 + MENU.divider * 4);
   assert.equal(menuHeight(), 16 + 80 + 32 + 56 + 52 + 36);
   assert.equal(menuHeight(), 272);
-  assert.equal(MENU.width, 240);
+  assert.equal(MENU.width, 192);
 });

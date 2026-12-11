@@ -36,22 +36,25 @@ export function renderMenu(handle) {
   };
   const toolRow = h_flex().h(MENU.icons).flex_none().gap(4).items_center().children(TOOLS.map(toolButton));
 
-  // 세그먼트 토글: 바깥 칸(seg)이 안쪽 버튼(seg - 4)을 2px 여백으로 감싼다. 하나만 선택된다.
-  const segment = (prefix, options, current, onPick) => h_flex().h(MENU.seg).flex_none().p(2).gap(2).items_center().rounded(7).bg(t.surface)
+  // 세그먼트 토글: 바깥 칸(seg, 회색 바탕)이 안쪽 버튼(seg - 4)을 2px 여백으로 감싼다. 하나만 선택되고, 선택된 칸은 메뉴 바탕색으로 떠 보인다.
+  const segment = (prefix, options, current, onPick) => h_flex().h(MENU.seg).flex_none().p(2).gap(2).items_center().rounded(7).bg(t.hover)
     .children(options.map((o) => {
       const on = o.key === current;
       return h_flex().id(`${prefix}-${o.key}`).h(MENU.seg - 4).flex_1().items_center().justify_center().rounded(5).cursor_pointer()
         .text_size(12).text_color(on ? t.foreground : t.dim)
-        .when(on, (el) => el.bg(t.selected)).hover((s) => s.bg(on ? t.selected : t.hover).text_color(t.foreground))
+        .when(on, (el) => el.bg(t.popover).font_medium()).hover((s) => s.bg(on ? t.popover : t.selected).text_color(t.foreground))
         .accessibility_label(o.label)
         .on_click(() => onPick(o.key))
         .child(o.label);
     }));
 
-  const item = (id, label, checked, enabled, onClick) => h_flex().id(id).h(MENU.item).flex_none().px(8).gap(8).items_center().rounded(6).text_size(12)
+  // icon: 체크 칸 자리에 늘 보이는 아이콘(필터 초기화의 x). 없으면 checked일 때만 체크 표시.
+  const item = (id, label, checked, enabled, onClick, icon) => h_flex().id(id).h(MENU.item).flex_none().px(8).gap(8).items_center().rounded(6).text_size(12)
     .text_color(enabled ? t.foreground : t.dim)
     .when(enabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => onClick()))
-    .child(h_flex().w(14).flex_none().items_center().justify_center().when(checked, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).text_color(t.accent))))
+    .child(h_flex().w(14).flex_none().items_center().justify_center()
+      .when(Boolean(icon), (el) => el.child(svg(icon).size(12).text_color(enabled ? t.foreground : t.dim)))
+      .when(!icon && checked, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).text_color(t.accent))))
     .child(div().flex_1().child(label));
 
   return v_flex().id("ai-sessions-menu").track_focus(handle).on_key_down(onKey)
@@ -62,7 +65,7 @@ export function renderMenu(handle) {
     .child(divider("d-period")).child(title("세션 활성화 기간"))
     .child(segment("period", PERIOD_OPTIONS, f.period, (key) => save(setFilter(f, { period: key }))))
     .child(divider("d-other")).child(title("기타"))
-    .child(item("f-currentSpace", "현재 space 폴더", f.currentSpace, true, () => save(setFilter(f, { currentSpace: !f.currentSpace }))))
+    .child(item("f-currentSpace", "현재 space 폴더 세션만 표시", f.currentSpace, true, () => save(setFilter(f, { currentSpace: !f.currentSpace }))))
     .child(divider("d-clear"))
-    .child(item("f-clear", "필터 초기화", false, activeFilterCount(f) > 0, () => save({ ...DEFAULT_FILTERS, tools: [] })));
+    .child(item("f-clear", "필터 초기화", false, activeFilterCount(f) > 0, () => save({ ...DEFAULT_FILTERS, tools: [] }), "mods/workspace-chrome/x.svg"));
 }

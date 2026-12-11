@@ -496,7 +496,7 @@ export function fmtClock(ms, withSeconds = false) {
 // 필터 팝업 메뉴 치수(px). 위에서부터 서비스, 활성화 상태, 세션 활성화 기간, 기타 네 섹션과 "필터 초기화"를 쌓는다.
 // 섹션마다 제목 줄(title) 하나와 내용 줄 하나가 있고, 섹션 사이와 "필터 초기화" 앞에 구분선(divider)이 있다.
 // 내용 줄 높이: icons(서비스 아이콘 버튼 줄), seg(세그먼트 토글), item(체크 항목과 초기화). 폭은 세그먼트 4칸이 잘리지 않게 정한다.
-export const MENU = { width: 240, pad: 8, title: 20, icons: 32, seg: 28, item: 26, divider: 9 };
+export const MENU = { width: 192, pad: 8, title: 20, icons: 32, seg: 28, item: 26, divider: 9 };
 export const MENU_SECTIONS = 4;
 export function menuDividers() { return MENU_SECTIONS; } // 섹션 사이 3개 + 초기화 앞 1개
 export function menuHeight() {
