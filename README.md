@@ -9,7 +9,6 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 | 이름 | 하는 일 |
 | --- | --- |
 | <img src="docs/icons/branch-switch.svg" width="16" height="16" alt=""> [branch-switch](mods/branch-switch/README.md) | 빠른 브랜치 전환을 위한 플로팅 툴바 |
-| <img src="docs/icons/file-changes.svg" width="16" height="16" alt=""> [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 |
 | <img src="docs/icons/git-graph.svg" width="16" height="16" alt=""> [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
 
 ### AI 에이전트
@@ -24,10 +23,18 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 
 | 이름 | 하는 일 |
 | --- | --- |
-| <img src="docs/icons/hee-tab-bar.svg" width="16" height="16" alt=""> [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
 | <img src="docs/icons/usage-bar.svg" width="16" height="16" alt=""> [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code·Antigravity 사용 한도 표시 |
 | <img src="docs/icons/keep-awake.svg" width="16" height="16" alt=""> [keep-awake](mods/keep-awake/README.md) | 메모리 사용량 오른쪽의 잠자기 방지 버튼(caffeinate) |
 | <img src="docs/icons/herdr-window.svg" width="16" height="16" alt=""> [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
+
+## 기존 기능 확장
+
+Herdr에 내장된 mod를 바탕으로 기능을 더한 파생물입니다. 라이선스는 [NOTICE](NOTICE)를 참고하세요.
+
+| 이름 | 하는 일 | 원본 |
+| --- | --- | --- |
+| <img src="docs/icons/hee-tab-bar.svg" width="16" height="16" alt=""> [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 | Herdr 내장 `sheet-tabs` |
+| <img src="docs/icons/file-changes.svg" width="16" height="16" alt=""> [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 | Herdr 내장 `changes` |
 
 ## 설치와 사용
 
