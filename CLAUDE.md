@@ -6,6 +6,15 @@ macOS용 Herdr에 붙이는 개인 mod 모음입니다. 구조와 설치 방법�
 
 - mod·레이아웃을 만들거나 고치기 전에 `~/.config/herdr-app/AGENTS.md`를 먼저 읽습니다. Herdr가 버전마다 다시 쓰는 파일이라 기억에 의존하지 않습니다.
 
+## 저장소와 Herdr 설치본
+
+- 이 저장소는 Herdr와 자동으로 동기화되지 않습니다. Herdr는 `~/.config/herdr-app` 아래의 설치본을 읽고, 이 저장소를 직접 읽지 않습니다.
+- 저장소를 고쳐도 Herdr에는 반영되지 않습니다. 반영하려면 `sh scripts/hee-herdr-tools.sh install`(일부만이면 `--only 이름`)로 설치한 뒤 Herdr를 재시작합니다.
+  - `install`은 mod를 `~/.config/herdr-app/mods`로 rsync 복사하고, 레이아웃·`herdr-window`·알림 헬퍼도 복사합니다. 두 번째 창(`~/.config/herdr-app-2/mods`)의 mod는 저장소가 아니라 메인 설치본을 가리키는 링크입니다.
+  - `install`은 저장소에 있는 mod만 복사하고, 저장소에 없는 mod를 설치본에서 지우지 않습니다. 저장소에서 mod를 지웠다면 설치본에서도 따로 지웁니다.
+- 설치본을 직접 고친 내용은 저장소에 없습니다. `capture`로 설치본을 저장소로 가져온 뒤 커밋합니다. `capture`는 저장소 파일을 덮어쓰므로, 커밋하지 않은 변경이 있으면 `--force` 없이는 멈춥니다.
+- 둘은 서로 다를 수 있습니다. Herdr에서 보이는 동작을 저장소 코드로 설명하거나 저장소를 고치기 전에 `status`로 차이를 확인합니다. 차이가 있으면 종료코드 1입니다.
+
 ## 알림 헬퍼 빌드 (`extensions/notify-helper`)
 
 - 헬퍼는 `build.sh`로만 빌드합니다. `swiftc`를 직접 부르지 않습니다. `build.sh`가 `Info.plist`의 `LSMinimumSystemVersion`(12.0)을 `-target`으로 넘깁니다.
