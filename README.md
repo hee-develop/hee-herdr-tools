@@ -6,16 +6,16 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 
 | 이름 | 하는 일 |
 | --- | --- |
-| [branch-switch](mods/branch-switch/README.md) | 빠른 브랜치 전환을 위한 플로팅 툴바 |
-| [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 |
-| [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
-| [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
-| [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code·Antigravity 사용 한도 표시 |
-| [keep-awake](mods/keep-awake/README.md) | 메모리 사용량 오른쪽의 잠자기 방지 버튼(caffeinate) |
-| [ai-sessions](mods/ai-sessions/README.md) | 오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
-| [system-notify](mods/system-notify/README.md) | Herdr의 macOS 알림 확장 |
-| [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
-| [herdr-resume](extensions/herdr-resume/README.md) | 재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행 |
+| <img src="docs/icons/branch-switch.svg" width="16" height="16" alt=""> [branch-switch](mods/branch-switch/README.md) | 빠른 브랜치 전환을 위한 플로팅 툴바 |
+| <img src="docs/icons/file-changes.svg" width="16" height="16" alt=""> [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 |
+| <img src="docs/icons/git-graph.svg" width="16" height="16" alt=""> [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
+| <img src="docs/icons/hee-tab-bar.svg" width="16" height="16" alt=""> [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
+| <img src="docs/icons/usage-bar.svg" width="16" height="16" alt=""> [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code·Antigravity 사용 한도 표시 |
+| <img src="docs/icons/keep-awake.svg" width="16" height="16" alt=""> [keep-awake](mods/keep-awake/README.md) | 메모리 사용량 오른쪽의 잠자기 방지 버튼(caffeinate) |
+| <img src="docs/icons/ai-sessions.svg" width="16" height="16" alt=""> [ai-sessions](mods/ai-sessions/README.md) | 오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
+| <img src="docs/icons/system-notify.svg" width="16" height="16" alt=""> [system-notify](mods/system-notify/README.md) | Herdr의 macOS 알림 확장 |
+| <img src="docs/icons/herdr-window.svg" width="16" height="16" alt=""> [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
+| <img src="docs/icons/herdr-resume.svg" width="16" height="16" alt=""> [herdr-resume](extensions/herdr-resume/README.md) | 재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행 |
 
 ## 설치와 사용
 

@@ -23,7 +23,12 @@ hee-herdr-tools - third-party notices
    Most icons are drawn after Lucide (https://lucide.dev), ISC License.
    See mods/git-graph/icons/LICENSE-lucide.txt.
 
-4. Herdr
+4. docs/icons
+   Copied from Lucide (lucide-static 1.91.0, https://lucide.dev), ISC License.
+   Changes: stroke color set to #8b949e, whitespace and class attributes removed.
+   See docs/icons/LICENSE-lucide.txt.
+
+5. Herdr
    Herdr itself is not included in this repository. The herdr-notify app
    icon (Herdr.icns) is copied from a locally installed Herdr.app at build
    time and is never committed.
