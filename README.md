@@ -28,6 +28,7 @@ sh scripts/hee-herdr-tools.sh install
 
 Herdr를 재시작한 뒤 `herdr-app do layout.switch --name my-main`으로 레이아웃을 적용합니다. 두 번째 창은 `~/.local/bin/herdr-window`로 엽니다.
 
+- 이 저장소는 Herdr와 동기화되지 않습니다. Herdr는 설치된 복사본을 읽으므로, 저장소를 고친 뒤에는 다시 `install`하고 Herdr를 재시작해야 반영됩니다. 설치본과의 차이는 `sh scripts/hee-herdr-tools.sh status`로 확인합니다.
 - 필요한 기능만 설치하려면 `install --only branch-switch,usage-bar`처럼 이름을 고릅니다. `my-main`까지 복사하려면 선택 목록에 `layout`을 넣으세요. 기존 레이아웃을 쓴다면 `usage-bar`·`keep-awake`처럼 화면에 배치하는 mod를 해당 레이아웃에 추가하세요.
 - `system-notify`와 함께 설치되는 [알림 헬퍼](extensions/notify-helper/README.md)는 Xcode Command Line Tools가 필요합니다. 헬퍼 빌드를 생략하려면 `--skip-notify`를 붙입니다.
 - `usage-bar`를 설치하면 Claude Code 상태줄이 사용량 캐시를 쓰도록 자동으로 패치합니다(기존 스크립트는 백업). 기존 상태줄과 `jq`가 필요하고, 패치하지 않으려면 `--no-patch-statusline`을 붙입니다. [상태줄 패치](extensions/statusline-patch/README.md)
