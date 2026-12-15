@@ -330,6 +330,19 @@
                   "part": "foot"
                 }
               }
+            },
+            {
+              "id": "context-worker",
+              "type": "block",
+              "content": {
+                "mod": "context-board",
+                "props": {
+                  "worker": true
+                }
+              },
+              "size": {
+                "px": 0
+              }
             }
           ]
         },
@@ -439,6 +452,17 @@
                                 "mod": "ai-sessions",
                                 "props": {
                                   "bare": true
+                                }
+                              }
+                            },
+                            {
+                              "id": "context",
+                              "type": "block",
+                              "content": {
+                                "mod": "context-board",
+                                "props": {
+                                  "bare": true,
+                                  "panel": true
                                 }
                               }
                             }
