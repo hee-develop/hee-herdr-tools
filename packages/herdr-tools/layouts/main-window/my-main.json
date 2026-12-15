@@ -208,6 +208,7 @@
     }
   },
   "preview": "mods/sheet-tabs/preview.svg",
+  "link_handlers": ["copy-link"],
   "titlebar": "none",
   "traffic_lights": [
     12,
