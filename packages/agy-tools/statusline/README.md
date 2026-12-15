@@ -1,0 +1,38 @@
+# statusline
+
+Antigravity CLI(`agy`) 하단 상태줄에 프로젝트명, 컨텍스트 사용량, 5시간 쿼터, Git 브랜치, 세션 ID를 Catppuccin 파스텔 배지로 표시하는 스크립트입니다.
+
+## 전제와 동작
+
+- `settings.json`의 `statusLine.stack_with_default: true` 설정을 전제로 동작합니다. 기본 상태줄이 보여 주는 `mode`, `model`, `effort`는 중복 표시하지 않습니다.
+- `terminal_width`(없으면 `COLUMNS`, 기본값 `80`)를 기준으로 배지 너비 합이 넘치면 자동으로 다음 줄로 줄바꿈합니다.
+
+## 표시 배지
+
+| 순서 | 항목 | 표시 내용 | 데이터 출처 |
+| --- | --- | --- | --- |
+| 0 | heka 건강 경보 (선택) | `heka ✗ <요약>` (최대 28자, `heka 점검 필요: ` 접두어·쉼표 뒤 제외) | `${HEKA_VAULT:-$HOME/heka-vault}/store/health.line` (파일이 비어 있지 않을 때만 표시) |
+| 1 | 프로젝트명 | 작업 폴더 basename | `.workspace.current_dir` 또는 `.cwd` |
+| 2 | 컨텍스트 사용량 | `<퍼센트>%(<크기>)` (예: `200000` -> `200K`, `1048576` -> `1M`) | `.context_window.used_percentage`, `.context_window.context_window_size` |
+| 3 | 5시간 쿼터 | `<사용률>%(<남은시간>)` (`86400`초 이상은 `d`/`h`, 미만은 `m`) | `.quota` (`disabled` 제외, `-5h`/`_5h` 버킷 우선, `.model.display_name`에 따라 `gemini` -> `gemini-*`, `claude` -> `claude-*` 또는 `3p-*`, 기타 모델 -> `3p-*` 매칭 후 최저 잔여 비율 버킷 선택) |
+| 4 | Git 브랜치 | 브랜치명 (`HEAD`는 생략) | `.vcs.branch`, 없으면 `git -C <cwd> rev-parse --abbrev-ref HEAD` |
+| 5 | 세션 ID | 앞 8자리 + OSC 8 링크 (`https://copy.invalid/session/<URL 인코딩된 ID>`) | `.session_id` 또는 `.conversation_id` |
+
+## 요구사항
+
+- `bash`
+- `jq` (`JQ_BIN` 환경변수 또는 `PATH` 내 `jq`, `/usr/bin/jq`)
+- `awk`
+- `git` (선택: JSON에 `vcs.branch`가 없을 때 브랜치 조회용)
+
+## 설치와 되돌리기
+
+패키지 루트에서 `statusline`만 설치합니다.
+
+```sh
+sh packages/agy-tools/scripts/agy-tools.sh install --only statusline
+```
+
+실행하면 `~/.gemini/antigravity-cli/statusline.sh`를 복사하고 `~/.gemini/antigravity-cli/settings.json`의 `.statusLine`을 등록합니다. 기존 파일이 있으면 `~/.local/state/hee-tool-settings/agy-tools/backup/<타임스탬프>/`에 백업됩니다.
+
+되돌리려면 백업 디렉터리에서 `settings.json`과 `statusline.sh`를 복원하거나, `~/.gemini/antigravity-cli/settings.json`에서 `.statusLine` 키를 제거하세요.
