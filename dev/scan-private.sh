@@ -4,7 +4,7 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO" || exit 2
 found=0
 scan() { # scan <label> <pattern(ERE)>
-  out=$(grep -rnEI --exclude-dir=.git --exclude-dir=build --exclude-dir=node_modules \
+  out=$(grep -rnEI --exclude-dir=.git --exclude=.git --exclude-dir=build --exclude-dir=node_modules \
     --exclude=scan-private.sh -e "$2" . 2>/dev/null | cut -c1-200)
   if [ -n "$out" ]; then found=1; echo "== $1"; echo "$out"; fi
 }

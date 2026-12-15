@@ -2,12 +2,12 @@
 # hee-herdr-tools: 저장소(원본) <-> herdr 홈 설치·동기화.
 #   status | install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--no-patch-statusline] [--no-register-hooks]
 #   capture [--dry-run] [--force]
-# 대상 루트는 HEE_HERDR_TOOLS_HOME(기본 $HOME)으로 바꿀 수 있다.
+# 대상 루트는 HEE_HERDR_TOOLS_HOME 또는 HEE_TOOL_SETTINGS_HOME(기본 $HOME)으로 바꿀 수 있다.
 set -eu
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$SCRIPT_DIR/.." && pwd)
-ROOT=${HEE_HERDR_TOOLS_HOME:-$HOME}
+ROOT=${HEE_HERDR_TOOLS_HOME:-${HEE_TOOL_SETTINGS_HOME:-$HOME}}
 MAIN=$ROOT/.config/herdr-app
 HOME2=$ROOT/.config/herdr-app-2
 BIN=$ROOT/.local/bin
@@ -34,7 +34,7 @@ repo_mods() { ls "$REPO/mods"; }
 
 usage() {
   cat <<USAGE
-사용법: sh scripts/hee-herdr-tools.sh <status|install|capture> [옵션]
+사용법: sh packages/herdr-tools/scripts/hee-herdr-tools.sh <status|install|capture> [옵션]
   status                                저장소와 설치본의 차이 표시 (차이 있으면 종료코드 1)
   install [--only 이름[,이름...]] [--dry-run] [--skip-notify] [--no-patch-statusline] [--no-register-hooks]
     기본은 전체 설치. --only를 지정하면 나열한 항목만 설치 (기존 미선택 항목 유지).
@@ -45,7 +45,7 @@ usage() {
     --no-patch-statusline: 상태줄 패치를 하지 않음. --patch-statusline: usage-bar 없이도 패치.
     herdr-resume을 설치하면 Claude Code·Codex·Antigravity CLI 설정에 복원 훅을 등록 (기존 설정 백업). --no-register-hooks: 등록하지 않음.
   capture [--dry-run] [--force]         홈 -> 저장소 역복사 (저장소가 깨끗해야 함)
-환경변수: HEE_HERDR_TOOLS_HOME (기본 \$HOME)
+환경변수: HEE_HERDR_TOOLS_HOME 또는 HEE_TOOL_SETTINGS_HOME (기본 \$HOME)
 USAGE
 }
 
@@ -161,7 +161,7 @@ cmd_status() {
   if command -v jq >/dev/null; then
     hooks_status=0
     sh "$REPO/extensions/herdr-resume/register-hooks.sh" --check >/dev/null 2>&1 || hooks_status=$?
-    if [ "$hooks_status" = 1 ]; then report "[훅] herdr-resume 훅이 등록되지 않음 (sh extensions/herdr-resume/register-hooks.sh)"; fi
+    if [ "$hooks_status" = 1 ]; then report "[훅] herdr-resume 훅이 등록되지 않음 (sh packages/herdr-tools/extensions/herdr-resume/register-hooks.sh)"; fi
   fi
   if [ -d "$HOME2" ]; then
     status_file "$REPO/layouts/second-window/my-main.json" "$HOME2/layouts/my-main.json" "layouts/second-window/my-main.json"
@@ -275,7 +275,7 @@ install_resume() {
   if [ "$NO_REGISTER_HOOKS" = 1 ]; then
     say "  훅 등록: 건너뜀 (--no-register-hooks)"
   elif ! command -v jq >/dev/null; then
-    say "경고: jq가 없어 herdr-resume 훅 등록을 건너뜁니다. jq 설치 후 sh extensions/herdr-resume/register-hooks.sh 를 실행하세요."
+    say "경고: jq가 없어 herdr-resume 훅 등록을 건너뜁니다. jq 설치 후 sh packages/herdr-tools/extensions/herdr-resume/register-hooks.sh 를 실행하세요."
   else
     reg_args=
     [ "$DRY" = 1 ] && reg_args=--dry-run
@@ -319,7 +319,7 @@ cmd_capture() {
   command -v rsync >/dev/null || die "rsync가 필요합니다"
   [ -d "$MAIN" ] || die "메인 홈이 없습니다: $MAIN"
   if [ "$FORCE" != 1 ] && [ "$DRY" != 1 ]; then
-    dirty=$(git -C "$REPO" status --porcelain 2>/dev/null || true)
+    dirty=$(git -C "$REPO" status --porcelain -- "$REPO" 2>/dev/null || true)
     if [ -n "$dirty" ]; then
       echo "경고: 저장소에 커밋되지 않은 변경이 있어 중단합니다 (덮어쓰기 방지). 진행하려면 --force." >&2
       echo "$dirty" | sed 's/^/  /' >&2

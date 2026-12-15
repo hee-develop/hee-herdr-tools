@@ -21,7 +21,7 @@ herdr-core는 잃어버린 kept 터미널을 되살릴 때, 그 안의 프로그
 
 ## 설치
 
-일괄 설치 `sh scripts/hee-herdr-tools.sh install`이 다음을 합니다. 이 항목만 설치하려면 `--only herdr-resume`을 씁니다.
+일괄 설치 `sh packages/herdr-tools/scripts/hee-herdr-tools.sh install`이 다음을 합니다. 이 항목만 설치하려면 `--only herdr-resume`을 씁니다.
 
 - `extensions/herdr-resume/herdr-resume.sh`를 `~/.claude/scripts/herdr-resume.sh`로 복사합니다(실행 권한 755). 이미 등록된 복원 명령이 이 절대경로를 가리키므로 설치 경로를 바꾸지 않습니다.
 - `extensions/herdr-resume/register-hooks.sh`로 각 에이전트 설정에 훅을 등록합니다. 설정 폴더(`~/.claude`, `~/.codex`, `~/.gemini`)가 있는 에이전트만 처리하고, 이미 등록돼 있으면 파일을 다시 쓰지 않습니다. 다른 훅과 설정은 그대로 둡니다.
@@ -33,10 +33,10 @@ herdr-core는 잃어버린 kept 터미널을 되살릴 때, 그 안의 프로그
 - 덮어쓰거나 고치기 전의 파일은 `~/.local/state/hee-herdr-tools/backup/<타임스탬프>/`에 백업합니다(훅 설정은 `hooks/<에이전트>/` 아래).
 
 ```sh
-sh scripts/hee-herdr-tools.sh install --only herdr-resume                       # 스크립트 복사 + 훅 등록
-sh scripts/hee-herdr-tools.sh install --only herdr-resume --no-register-hooks   # 스크립트만 복사
-sh extensions/herdr-resume/register-hooks.sh --check     # 모두 등록돼 있으면 0, 필요하면 1, 오류면 2
-sh extensions/herdr-resume/register-hooks.sh --dry-run   # 바뀔 diff만 출력 (파일은 그대로)
+sh packages/herdr-tools/scripts/hee-herdr-tools.sh install --only herdr-resume                       # 스크립트 복사 + 훅 등록
+sh packages/herdr-tools/scripts/hee-herdr-tools.sh install --only herdr-resume --no-register-hooks   # 스크립트만 복사
+sh packages/herdr-tools/extensions/herdr-resume/register-hooks.sh --check     # 모두 등록돼 있으면 0, 필요하면 1, 오류면 2
+sh packages/herdr-tools/extensions/herdr-resume/register-hooks.sh --dry-run   # 바뀔 diff만 출력 (파일은 그대로)
 ```
 
 Codex는 훅 내용의 해시로 신뢰 상태를 관리하므로, 새 훅을 처음 실행할 때 승인을 물을 수 있습니다.
@@ -59,7 +59,7 @@ jq '.terminals[].resume.words[].record.argv' ~/.local/state/herdr-core/default/t
 `HERDR_RESUME_DRY_RUN=1`이면 `hook`·`report`는 등록할 내용을 stderr로 출력하고(토큰 제외), `launch`는 실행하지 않고 실행할 argv를 한 줄에 하나씩 stderr로 출력합니다. `plan` 명령은 에이전트 argv로 등록될 내용만 출력합니다.
 
 ```sh
-sh extensions/herdr-resume/herdr-resume.sh plan claude s1 -- claude --model opus -r x "프롬프트"
+sh packages/herdr-tools/extensions/herdr-resume/herdr-resume.sh plan claude s1 -- claude --model opus -r x "프롬프트"
 ```
 
 ## 요구 사항

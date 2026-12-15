@@ -1,6 +1,6 @@
-hee-herdr-tools - third-party notices
+hee-tool-settings - third-party notices
 
-1. mods/hee-tab-bar
+1. packages/herdr-tools/mods/hee-tab-bar
    Derived from mods bundled with Herdr (tabs, Herdr 0.1.14-0.1.15;
    rebased on sheet-tabs, Herdr 0.1.20),
    licensed under the Apache License, Version 2.0.
@@ -10,17 +10,18 @@ hee-herdr-tools - third-party notices
    logic.js for testing.
    These derived files remain under the Apache License 2.0.
 
-2. mods/git-graph
+2. packages/herdr-tools/mods/git-graph
    Copied and modified from rabeeh-ta/herdr-git-graph (MIT License)
    https://github.com/rabeeh-ta/herdr-git-graph
-   Original license text: mods/git-graph/LICENSE
+   Original license text: packages/herdr-tools/mods/git-graph/LICENSE
    Changes: branch multi-select ("Branches" segment), "Show only this branch",
    Changes panel shortcuts removed, update check disabled. Some tests in
-   tests/git-graph*.test.js are ported from the original repository's tests.
+   packages/herdr-tools/tests/git-graph*.test.js are ported from the original
+   repository's tests.
 
-3. mods/git-graph/icons
+3. packages/herdr-tools/mods/git-graph/icons
    Most icons are drawn after Lucide (https://lucide.dev), ISC License.
-   See mods/git-graph/icons/LICENSE-lucide.txt.
+   See packages/herdr-tools/mods/git-graph/icons/LICENSE-lucide.txt.
 
 4. Herdr
    Herdr itself is not included in this repository. The herdr-notify app
