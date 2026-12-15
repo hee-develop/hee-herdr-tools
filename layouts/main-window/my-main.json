@@ -430,28 +430,8 @@
                         {
                           "id": "panel-body",
                           "type": "stack",
-                          "active": "files",
+                          "active": "graph",
                           "children": [
-                            {
-                              "id": "files",
-                              "type": "block",
-                              "content": {
-                                "mod": "files",
-                                "props": {
-                                  "bare": true
-                                }
-                              }
-                            },
-                            {
-                              "id": "changes",
-                              "type": "block",
-                              "content": {
-                                "mod": "file-changes",
-                                "props": {
-                                  "bare": true
-                                }
-                              }
-                            },
                             {
                               "id": "graph",
                               "type": "block",

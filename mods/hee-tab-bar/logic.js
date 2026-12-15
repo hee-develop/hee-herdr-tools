@@ -61,6 +61,9 @@ export function lightsPadding(root, w, zoom) {
     : 0;
 }
 
+// 레이아웃의 옆 패널 스택에 실제로 있는 패널만 남긴다. 레이아웃에서 뺀 패널의 버튼은 그리지 않는다.
+export const panelsIn = (body, ids) => ids.filter((id) => body?.children?.some((child) => child.id === id));
+
 // 옆 패널 버튼이 켜져 있는가: 패널이 보이고 그 스택의 활성 자식이 id.
 export const panelIsOn = (panel, body, id) => Boolean(panel && !panel.hidden && body?.active === id);
 

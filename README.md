@@ -7,7 +7,6 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 | 이름 | 하는 일 |
 | --- | --- |
 | [branch-switch](mods/branch-switch/README.md) | 빠른 브랜치 전환을 위한 플로팅 툴바 |
-| [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 |
 | [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
 | [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
 | [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code·Antigravity 사용 한도 표시 |
