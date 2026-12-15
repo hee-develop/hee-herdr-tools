@@ -9,7 +9,7 @@
 # mem-bar의 Claude 사용량·계정 표시는 이 캐시에 의존한다.
 set -eu
 
-ROOT=${HEE_HERDR_TOOLS_HOME:-$HOME}
+ROOT=${HEE_HERDR_TOOLS_HOME:-${HEE_TOOL_SETTINGS_HOME:-$HOME}}
 SETTINGS=$ROOT/.claude/settings.json
 
 # settings.json 의 statusLine.command 가 스크립트 경로 하나(인자 없음)일 때 그 경로. ~ 와 $HOME 은 ROOT 로 바꾼다.
@@ -39,11 +39,11 @@ for a in "$@"; do
     --dry-run) MODE=dry ;;
     --check) MODE=check ;;
     -h|--help)
-      echo "사용법: sh extensions/statusline-patch/patch-statusline.sh [--dry-run|--check]"
+      echo "사용법: sh packages/herdr-tools/extensions/statusline-patch/patch-statusline.sh [--dry-run|--check]"
       echo "  (없음)     상태줄 스크립트에 account 기록을 적용 (적용 전 백업)"
       echo "  --dry-run  바뀔 diff만 출력하고 파일은 바꾸지 않음"
       echo "  --check    이미 적용돼 있으면 0, 패치가 필요하면 1, 알 수 없는 내용이면 2"
-      echo "환경변수: HEE_HERDR_TOOLS_HOME (기본 \$HOME)"
+      echo "환경변수: HEE_HERDR_TOOLS_HOME 또는 HEE_TOOL_SETTINGS_HOME (기본 \$HOME)"
       exit 0 ;;
     *) die "알 수 없는 옵션: $a" ;;
   esac

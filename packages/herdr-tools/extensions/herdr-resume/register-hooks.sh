@@ -10,7 +10,7 @@
 # 종료코드: 0 적용됨/이미 등록됨, 1 --check에서 등록 필요, 2 오류(JSON으로 읽히지 않는 파일 등)
 set -eu
 
-ROOT=${HEE_HERDR_TOOLS_HOME:-$HOME}
+ROOT=${HEE_HERDR_TOOLS_HOME:-${HEE_TOOL_SETTINGS_HOME:-$HOME}}
 SCRIPT=$ROOT/.claude/scripts/herdr-resume.sh
 BACKUP_ROOT=$ROOT/.local/state/hee-herdr-tools/backup
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -27,11 +27,11 @@ for a in "$@"; do
     --dry-run) MODE=dry ;;
     --check) MODE=check ;;
     -h|--help)
-      echo "사용법: sh extensions/herdr-resume/register-hooks.sh [--dry-run|--check]"
+      echo "사용법: sh packages/herdr-tools/extensions/herdr-resume/register-hooks.sh [--dry-run|--check]"
       echo "  (없음)     Claude Code·Codex·Antigravity CLI 설정에 herdr-resume 훅을 등록 (적용 전 백업)"
       echo "  --dry-run  바뀔 diff만 출력하고 파일은 바꾸지 않음"
       echo "  --check    모두 등록돼 있으면 0, 등록이 필요하면 1, 오류면 2"
-      echo "환경변수: HEE_HERDR_TOOLS_HOME (기본 \$HOME)"
+      echo "환경변수: HEE_HERDR_TOOLS_HOME 또는 HEE_TOOL_SETTINGS_HOME (기본 \$HOME)"
       exit 0 ;;
     *) die "알 수 없는 옵션: $a" ;;
   esac

@@ -3,6 +3,6 @@ gpui-kit.d.ts
 herdr.d.ts
 jsconfig.json
 # 빌드 산출물
-/build/
+build/
 node_modules/
 .DS_Store

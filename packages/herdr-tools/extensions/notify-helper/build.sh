@@ -1,6 +1,6 @@
 #!/bin/sh
-# extensions/notify-helper/src/main.swift 를 빌드해 herdr-notify.app 번들을 만든다 (ad-hoc 서명).
-# 사용법: sh extensions/notify-helper/build.sh [out_dir]   (기본: <repo>/build)
+# packages/herdr-tools/extensions/notify-helper/src/main.swift 를 빌드해 herdr-notify.app 번들을 만든다 (ad-hoc 서명).
+# 사용법: sh packages/herdr-tools/extensions/notify-helper/build.sh [out_dir]   (기본: packages/herdr-tools/build)
 # Herdr.icns 는 빌드 시점에 /Applications/Herdr.app 에서 복사한다(저장소에 포함하지 않음).
 set -eu
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)

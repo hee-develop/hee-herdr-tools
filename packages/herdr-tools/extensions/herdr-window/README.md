@@ -13,7 +13,7 @@ Claude Code 세션 안에서 실행해도 그 세션의 환경변수(`CLAUDE_COD
 
 ## 설치
 
-일괄 설치 `sh scripts/hee-herdr-tools.sh install`이 다음을 합니다.
+일괄 설치 `sh packages/herdr-tools/scripts/hee-herdr-tools.sh install`이 다음을 합니다.
 
 - `extensions/herdr-window/herdr-window`를 `~/.local/bin/herdr-window`로 복사합니다(실행 권한 755).
 - 두 번째 홈(`~/.config/herdr-app-2`)이 있으면 그 안을 맞춥니다.
@@ -23,7 +23,7 @@ Claude Code 세션 안에서 실행해도 그 세션의 환경변수(`CLAUDE_COD
 
 `keys.json`, `settings.json`은 이 저장소가 관리하지 않습니다. 원본을 고치면 두 번째 홈에도 직접 반영해야 합니다.
 
-단독으로 쓰려면 스크립트를 그대로 실행하거나(`sh extensions/herdr-window/herdr-window`), 원하는 PATH 위치에 복사해 실행 권한을 주면 됩니다. 이 경우 두 번째 홈의 레이아웃과 mod 링크는 직접 준비해야 합니다.
+단독으로 쓰려면 스크립트를 그대로 실행하거나(`sh packages/herdr-tools/extensions/herdr-window/herdr-window`), 원하는 PATH 위치에 복사해 실행 권한을 주면 됩니다. 이 경우 두 번째 홈의 레이아웃과 mod 링크는 직접 준비해야 합니다.
 
 ## 요구 사항
 

@@ -18,21 +18,21 @@ Claude Code 상태줄 스크립트가 `rate-limits.json` 캐시를 계정(`accou
 `usage-bar`(mem-bar)를 설치하면 자동으로 적용됩니다. 적용할 수 없으면 경고만 하고 설치는 계속합니다. 끄려면 `--no-patch-statusline`, `usage-bar` 없이 적용하려면 `--patch-statusline`을 붙입니다.
 
 ```sh
-sh scripts/hee-herdr-tools.sh install --only usage-bar
+sh packages/herdr-tools/scripts/hee-herdr-tools.sh install --only usage-bar
 ```
 
 패치만 적용하거나 결과를 확인하려면 아래 명령을 사용합니다.
 
 ```sh
-sh extensions/statusline-patch/patch-statusline.sh --check     # 이미 적용돼 있으면 0, 패치가 필요하면 1, 알 수 없는 내용이면 2
-sh extensions/statusline-patch/patch-statusline.sh --dry-run   # 바뀔 diff만 출력 (파일은 그대로)
-sh extensions/statusline-patch/patch-statusline.sh             # 적용 (적용 전 ~/.local/state/hee-herdr-tools/backup/<타임스탬프>/ 에 백업)
+sh packages/herdr-tools/extensions/statusline-patch/patch-statusline.sh --check     # 이미 적용돼 있으면 0, 패치가 필요하면 1, 알 수 없는 내용이면 2
+sh packages/herdr-tools/extensions/statusline-patch/patch-statusline.sh --dry-run   # 바뀔 diff만 출력 (파일은 그대로)
+sh packages/herdr-tools/extensions/statusline-patch/patch-statusline.sh             # 적용 (적용 전 ~/.local/state/hee-herdr-tools/backup/<타임스탬프>/ 에 백업)
 ```
 
 - 이미 적용돼 있으면 아무것도 하지 않습니다.
 - 상태줄 스크립트의 캐시 기록 블록이 예상과 다르면 추측해서 고치지 않고 종료코드 2로 멈춥니다(파일은 그대로).
 - 적용은 같은 폴더의 임시 파일에 쓰고 `mv`로 교체하며, 기존 권한을 이어받습니다.
-- 대상 경로의 기준 루트는 `HEE_HERDR_TOOLS_HOME`(기본 `$HOME`)을 따라 바꿀 수 있습니다.
+- 대상 경로의 기준 루트는 `HEE_HERDR_TOOLS_HOME`(미설정 시 `HEE_TOOL_SETTINGS_HOME` 폴백, 기본 `$HOME`)을 따라 바꿀 수 있습니다.
 
 ## 요구 사항
 

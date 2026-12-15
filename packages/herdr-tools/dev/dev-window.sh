@@ -1,8 +1,8 @@
 #!/bin/sh
 # mod·레이아웃을 시험할 개발용 Herdr 창을 포커스를 뺏지 않고 숨긴 채로 띄운다.
 #
-#   sh dev/dev-window.sh start <폴더>   띄우고 숨긴다
-#   sh dev/dev-window.sh stop <폴더>    그 창과 코어 세션만 끝낸다
+#   sh packages/herdr-tools/dev/dev-window.sh start <폴더>   띄우고 숨긴다
+#   sh packages/herdr-tools/dev/dev-window.sh stop <폴더>    그 창과 코어 세션만 끝낸다
 #
 # <폴더>는 개발 전용 홈이다. 설정은 <폴더>/.config/herdr-app에 두고, 코어 세션도 따로 쓴다.
 # 같은 폴더를 HEE_HERDR_TOOLS_HOME으로 주면 install이 여기에 설치한다.
