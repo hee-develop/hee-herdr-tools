@@ -5,6 +5,10 @@ macOS용 Herdr에 붙이는 개인 mod 모음입니다. 구조와 설치 방법�
 ## Herdr 작업 전
 
 - mod·레이아웃을 만들거나 고치기 전에 `~/.config/herdr-app/AGENTS.md`를 먼저 읽습니다. Herdr가 버전마다 다시 쓰는 파일이라 기억에 의존하지 않습니다.
+- mod·레이아웃을 시험할 창은 `sh dev/dev-window.sh start <개발용 폴더>`로 띄우고 `stop <개발용 폴더>`로 끕니다. 사용자가 쓰는 창에서 시험하지 않습니다.
+  - `/Applications/Herdr.app/Contents/MacOS/Herdr`를 직접 실행하지 않습니다. 앱이 앞으로 나와 포커스를 가져갑니다. 스크립트는 포커스를 뺏지 않고 창을 숨긴 채로 띄웁니다.
+  - `start`가 출력한 `export` 줄을 적용한 뒤 `herdr-app do`·`herdr-app shot`을 씁니다. 숨긴 창에서도 동작합니다. 첫 캡처에는 아이콘이 덜 그려질 수 있으므로 1초쯤 뒤에 다시 찍습니다.
+  - 개발 창에 설치할 때는 `HEE_HERDR_TOOLS_HOME=<개발용 폴더> sh scripts/hee-herdr-tools.sh install --skip-notify --no-patch-statusline --no-register-hooks`를 씁니다.
 
 ## 저장소와 Herdr 설치본
 
