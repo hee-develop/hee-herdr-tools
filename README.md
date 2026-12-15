@@ -27,6 +27,10 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 <td>오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동)</td>
 </tr>
 <tr>
+<td nowrap><img src="docs/icons/context-board.svg" width="16" height="16" alt=""> <a href="mods/context-board/README.md">context-board</a></td>
+<td>에이전트 턴이 끝날 때 세션을 요약해 두고, 기다리는 세션과 열려 있는 세션을 한 화면에 보여 주는 맥락 보드(우측 패널의 Context 탭과 팝업 둘 다)</td>
+</tr>
+<tr>
 <td nowrap><img src="docs/icons/system-notify.svg" width="16" height="16" alt=""> <a href="mods/system-notify/README.md">system-notify</a></td>
 <td>Herdr의 macOS 알림 확장</td>
 </tr>
