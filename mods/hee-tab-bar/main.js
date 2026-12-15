@@ -3,7 +3,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { Button, h_flex } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
-import { tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll, inkOn, mix } from "./logic.js";
+import { tabProgram, tabLabel, lightsPadding, panelIsOn, panelsIn, wheelAmount, clampScroll, tabSpans, revealScroll, inkOn, mix } from "./logic.js";
 
 const TAB_HEIGHT = 35;
 
@@ -125,7 +125,8 @@ export default class Tabs extends View {
     }
     this.x = clampScroll(this.x, content, this.viewport);
 
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "graph", "sessions"];
+    const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
+    const enabled = panelsIn(body, [...(shared("workspace.panels") ?? ["files", "changes"]), "graph", "sessions"]);
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / zoomValue;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -136,7 +137,7 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // 패널에 자리를 내주기 전에 활성 탭 자리를 먼저 남긴다.
-    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + 58 + (enabled.includes("sessions") ? 97 : 0);
+    const panelWidths = (enabled.includes("files") ? 64 : 0) + (enabled.includes("changes") ? 86 : 0) + (enabled.includes("graph") ? 58 : 0) + (enabled.includes("sessions") ? 97 : 0);
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes" || panel === "graph" || panel === "sessions").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
@@ -196,7 +197,6 @@ export default class Tabs extends View {
         .when(c.active && !compact, el => el.child(foot("left").left(0)))
         .when(c.active && !compact, el => el.child(foot("right").right(0)));
     };
-    const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     this.syncPanel(space, panel, body, enabled, cx);
     const panelButton = (id, label, icon) => {
       const on = panelIsOn(panel, body, id);
@@ -244,7 +244,7 @@ export default class Tabs extends View {
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-        .when(panelIcons, el => el.child(panelButton("graph", "Git", "mods/git-graph/icons/graph.svg")))
+        .when(panelIcons && enabled.includes("graph"), el => el.child(panelButton("graph", "Git", "mods/git-graph/icons/graph.svg")))
         .when(panelIcons && enabled.includes("sessions"), el => el.child(panelButton("sessions", "Sessions", "mods/ai-sessions/sessions.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))

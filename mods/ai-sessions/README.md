@@ -1,6 +1,6 @@
 # ai-sessions
 
-Claude Code, Codex, Antigravity CLI(agy)의 세션을 최근순 목록으로 보여 주고, 눌러서 터미널로 여는 mod입니다. 오른쪽 패널(Files, Changes, Git 옆)의 Sessions 탭으로 뜹니다.
+Claude Code, Codex, Antigravity CLI(agy)의 세션을 최근순 목록으로 보여 주고, 눌러서 터미널로 여는 mod입니다. 오른쪽 패널(Git 옆)의 Sessions 탭으로 뜹니다.
 
 ## 무엇을 하나
 

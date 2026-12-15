@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { find, tabProgram, tabLabel, lightsPadding, panelIsOn, wheelAmount, clampScroll, tabSpans, revealScroll } from "../mods/hee-tab-bar/logic.js";
+import { find, tabProgram, tabLabel, lightsPadding, panelIsOn, panelsIn, wheelAmount, clampScroll, tabSpans, revealScroll } from "../mods/hee-tab-bar/logic.js";
 
 const prog = (o = {}) => ({ key: "claude", name: "Claude Code", icon: "i.svg", tint: true, tile: null, color: null, shell: false, agent: true, ...o });
 const shell = prog({ key: "shell", name: "zsh", agent: false, shell: true, icon: "sh.svg" });
@@ -74,6 +74,14 @@ test("lightsPadding: macOS 무타이틀바만 계산, 나머지는 0", () => {
   assert.equal(lightsPadding(root, { ...mac, titlebar: "system" }, 1), 0);
   assert.equal(lightsPadding({ children: [] }, mac, 1), 0); // traffic_lights 없음
   assert.equal(lightsPadding(root, null, 1), 0);
+});
+
+test("panelsIn", () => {
+  const body = { children: [{ id: "graph" }, { id: "sessions" }] };
+  assert.deepEqual(panelsIn(body, ["files", "changes", "graph", "sessions"]), ["graph", "sessions"]);
+  assert.deepEqual(panelsIn({ children: [{ id: "files" }] }, ["files", "graph"]), ["files"]);
+  assert.deepEqual(panelsIn(null, ["files"]), []);
+  assert.deepEqual(panelsIn({}, ["files"]), []);
 });
 
 test("panelIsOn", () => {

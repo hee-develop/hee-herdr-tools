@@ -4,7 +4,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, notify, theme, run, setShared } from "herdr";
 import { menuFor } from "./git.js";
-import { perform, openDialog, showChanges } from "./act.js";
+import { perform, openDialog } from "./act.js";
 
 // A glyph of this mod, or another mod's icon by its path (Herdr's own Changes icon).
 export const icon = (name) => (name.includes("/") ? name : `mods/git-graph/icons/${name}.svg`);
@@ -37,9 +37,6 @@ export class Menu {
       // The graph copy of this repository picks it up (graph.js render).
       closeOverlay(overlay);
       setShared("git-graph-branch.filter", { ref: a.ref, root: ctx.root, at: Date.now() });
-    } else if (a.type === "showChanges") {
-      closeOverlay(overlay);
-      showChanges();
     } else if (openDialog(a, ctx)) {
       closeOverlay(overlay);
     } else {
