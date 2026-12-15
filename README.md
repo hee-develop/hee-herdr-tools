@@ -4,17 +4,68 @@ macOS용 Herdr에 Git 도구, 커스텀 탭 바, 에이전트 알림을 더하�
 
 ## 기능
 
-| 이름 | 하는 일 |
-| --- | --- |
-| [branch-switch](mods/branch-switch/README.md) | 빠른 브랜치 전환을 위한 플로팅 툴바 |
-| [git-graph](mods/git-graph/README.md) | Git 커밋 그래프와 브랜치 필터 |
-| [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 |
-| [usage-bar](mods/mem-bar/README.md) | 메모리 사용량과 Claude Code·Antigravity 사용 한도 표시 |
-| [keep-awake](mods/keep-awake/README.md) | 메모리 사용량 오른쪽의 잠자기 방지 버튼(caffeinate) |
-| [ai-sessions](mods/ai-sessions/README.md) | 오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동) |
-| [system-notify](mods/system-notify/README.md) | Herdr의 macOS 알림 확장 |
-| [herdr-window](extensions/herdr-window/README.md) | 세션이 분리된 두 번째 Herdr 창 실행 명령 |
-| [herdr-resume](extensions/herdr-resume/README.md) | 재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행 |
+### Git
+
+<table>
+<tr><th>이름</th><th>하는 일</th></tr>
+<tr>
+<td nowrap><img src="docs/icons/branch-switch.svg" width="16" height="16" alt=""> <a href="mods/branch-switch/README.md">branch-switch</a></td>
+<td>빠른 브랜치 전환을 위한 플로팅 툴바</td>
+</tr>
+<tr>
+<td nowrap><img src="docs/icons/git-graph.svg" width="16" height="16" alt=""> <a href="mods/git-graph/README.md">git-graph</a></td>
+<td>Git 커밋 그래프와 브랜치 필터</td>
+</tr>
+</table>
+
+### AI 에이전트
+
+<table>
+<tr><th>이름</th><th>하는 일</th></tr>
+<tr>
+<td nowrap><img src="docs/icons/ai-sessions.svg" width="16" height="16" alt=""> <a href="mods/ai-sessions/README.md">ai-sessions</a></td>
+<td>오른쪽 패널의 Sessions 탭: Claude Code·Codex·Antigravity 세션 목록과 바로 열기(실행 중이면 이동)</td>
+</tr>
+<tr>
+<td nowrap><img src="docs/icons/system-notify.svg" width="16" height="16" alt=""> <a href="mods/system-notify/README.md">system-notify</a></td>
+<td>Herdr의 macOS 알림 확장</td>
+</tr>
+<tr>
+<td nowrap><img src="docs/icons/herdr-resume.svg" width="16" height="16" alt=""> <a href="extensions/herdr-resume/README.md">herdr-resume</a></td>
+<td>재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행</td>
+</tr>
+</table>
+
+### 화면·창
+
+<table>
+<tr><th>이름</th><th>하는 일</th></tr>
+<tr>
+<td nowrap><img src="docs/icons/usage-bar.svg" width="16" height="16" alt=""> <a href="mods/mem-bar/README.md">usage-bar</a></td>
+<td>메모리 사용량과 Claude Code·Antigravity 사용 한도 표시</td>
+</tr>
+<tr>
+<td nowrap><img src="docs/icons/keep-awake.svg" width="16" height="16" alt=""> <a href="mods/keep-awake/README.md">keep-awake</a></td>
+<td>메모리 사용량 오른쪽의 잠자기 방지 버튼(caffeinate)</td>
+</tr>
+<tr>
+<td nowrap><img src="docs/icons/herdr-window.svg" width="16" height="16" alt=""> <a href="extensions/herdr-window/README.md">herdr-window</a></td>
+<td>세션이 분리된 두 번째 Herdr 창 실행 명령</td>
+</tr>
+</table>
+
+## 기존 기능 확장
+
+Herdr에 내장된 mod를 바탕으로 기능을 더한 파생물입니다. 라이선스는 [NOTICE](NOTICE)를 참고하세요.
+
+<table>
+<tr><th>이름</th><th>하는 일</th><th>원본</th></tr>
+<tr>
+<td nowrap><img src="docs/icons/hee-tab-bar.svg" width="16" height="16" alt=""> <a href="mods/hee-tab-bar/README.md">hee-tab-bar</a></td>
+<td>터미널 제목을 따라가는 탭 바와 창 제어 버튼</td>
+<td>Herdr 내장 <code>sheet-tabs</code></td>
+</tr>
+</table>
 
 ## 설치와 사용
 
