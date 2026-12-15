@@ -34,7 +34,7 @@ Herdr에 내장된 mod를 바탕으로 기능을 더한 파생물입니다. 라�
 | 이름 | 하는 일 | 원본 |
 | --- | --- | --- |
 | <img src="docs/icons/hee-tab-bar.svg" width="16" height="16" alt=""> [hee-tab-bar](mods/hee-tab-bar/README.md) | 터미널 제목을 따라가는 탭 바와 창 제어 버튼 | Herdr 내장 `sheet-tabs` |
-| <img src="docs/icons/file-changes.svg" width="16" height="16" alt=""> [file-changes](mods/file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 | Herdr 내장 `changes` |
+| <img src="docs/icons/hee-file-changes.svg" width="16" height="16" alt=""> [hee-file-changes](mods/hee-file-changes/README.md) | Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소 | Herdr 내장 `changes` |
 
 ## 설치와 사용
 

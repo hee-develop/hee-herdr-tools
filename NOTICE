@@ -1,6 +1,6 @@
 hee-herdr-tools - third-party notices
 
-1. mods/file-changes, mods/hee-tab-bar
+1. mods/hee-file-changes, mods/hee-tab-bar
    Derived from mods bundled with Herdr (changes, tabs; Herdr 0.1.14-0.1.15;
    the tab bar was rebased on sheet-tabs, Herdr 0.1.20),
    licensed under the Apache License, Version 2.0.
@@ -9,7 +9,7 @@ hee-herdr-tools - third-party notices
    discard in Changes, live terminal titles, a Git panel button and wheel
    scrolling in the tab bar, and moving pure logic into logic.js for testing.
    These derived files remain under the Apache License 2.0.
-   mods/file-changes/menu.js (the Discard menu) is new code written for file-changes.
+   mods/hee-file-changes/menu.js (the Discard menu) is new code written for hee-file-changes.
 
 2. mods/git-graph
    Copied and modified from rabeeh-ta/herdr-git-graph (MIT License)
