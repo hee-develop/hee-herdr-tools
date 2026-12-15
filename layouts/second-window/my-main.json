@@ -436,7 +436,7 @@
                               "id": "changes",
                               "type": "block",
                               "content": {
-                                "mod": "hee-file-changes",
+                                "mod": "file-changes",
                                 "props": {
                                   "bare": true
                                 }
