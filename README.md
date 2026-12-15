@@ -65,11 +65,6 @@ Herdr에 내장된 mod를 바탕으로 기능을 더한 파생물입니다. 라�
 <td>터미널 제목을 따라가는 탭 바와 창 제어 버튼</td>
 <td>Herdr 내장 <code>sheet-tabs</code></td>
 </tr>
-<tr>
-<td nowrap><a href="mods/file-changes/README.md">file-changes</a></td>
-<td>Git 변경 파일 확인, diff, 커밋, 여러 파일의 변경 취소</td>
-<td>Herdr 내장 <code>changes</code></td>
-</tr>
 </table>
 
 ## 설치와 사용
