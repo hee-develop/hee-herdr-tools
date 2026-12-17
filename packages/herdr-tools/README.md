@@ -38,6 +38,10 @@
 <td nowrap><img src="docs/icons/herdr-resume.svg" width="16" height="16" alt=""> <a href="extensions/herdr-resume/README.md">herdr-resume</a></td>
 <td>재부팅 뒤 Claude Code·Codex·Antigravity 세션을 같은 세션과 플래그로 다시 실행</td>
 </tr>
+<tr>
+<td nowrap><img src="docs/icons/copy-link.svg" width="16" height="16" alt=""> <a href="mods/copy-link/README.md">copy-link</a></td>
+<td>터미널의 세션 ID 등 커스텀 복사 링크(<code>copy.invalid</code>)를 Cmd+클릭해 클립보드에 복사</td>
+</tr>
 </table>
 
 ### 화면·창
