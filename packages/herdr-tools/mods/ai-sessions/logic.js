@@ -497,6 +497,9 @@ export function fmtClock(ms, withSeconds = false) {
 // 섹션마다 제목 줄(title) 하나와 내용 줄 하나가 있고, 섹션 사이와 "필터 초기화" 앞에 구분선(divider)이 있다.
 // 내용 줄 높이: icons(서비스 아이콘 버튼 줄), seg(세그먼트 토글), item(체크 항목과 초기화). 폭은 세그먼트 4칸이 잘리지 않게 정한다.
 export const MENU = { width: 192, pad: 8, title: 20, icons: 32, seg: 28, item: 26, divider: 9 };
+// 세션 행 우클릭 메뉴(menu.js renderRowMenu): 항목 하나.
+export const ROW_MENU = { width: 160, pad: 5, item: 28 };
+export function rowMenuHeight() { return ROW_MENU.pad * 2 + ROW_MENU.item; }
 export const MENU_SECTIONS = 4;
 export function menuDividers() { return MENU_SECTIONS; } // 섹션 사이 3개 + 초기화 앞 1개
 export function menuHeight() {

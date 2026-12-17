@@ -5,8 +5,8 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, setShared, shared, theme } from "herdr";
-import { FILTERS_KEY, DEFAULT_FILTERS, MENU, TOOLS, STATUS_OPTIONS, PERIOD_OPTIONS, normalizeFilters, activeFilterCount, toggleTool, setFilter } from "./logic.js";
+import { props, closeOverlay, notify, setShared, shared, theme } from "herdr";
+import { FILTERS_KEY, DEFAULT_FILTERS, MENU, ROW_MENU, TOOLS, STATUS_OPTIONS, PERIOD_OPTIONS, normalizeFilters, activeFilterCount, toggleTool, setFilter } from "./logic.js";
 import { toolIcon } from "./tool-icon.js";
 
 // 주의: 메서드 이름 close는 herdr의 정리 훅이라 메뉴 닫기에 쓰지 않는다.
@@ -68,4 +68,27 @@ export function renderMenu(handle) {
     .child(item("f-currentSpace", "현재 space 폴더 세션만 표시", f.currentSpace, true, () => save(setFilter(f, { currentSpace: !f.currentSpace }))))
     .child(divider("d-clear"))
     .child(item("f-clear", "필터 초기화", false, activeFilterCount(f) > 0, () => save({ ...DEFAULT_FILTERS, tools: [] }), "mods/workspace-chrome/x.svg"));
+}
+
+// 세션 행 우클릭 팝업: props { rowMenu: { id } }로 열린다. 지금은 세션 ID 복사 하나뿐이다.
+export function renderRowMenu(handle) {
+  const t = theme();
+  const { id } = props().rowMenu;
+  const copyId = (cx) => {
+    cx.write_to_clipboard(id);
+    dismissMenu();
+    notify({ title: "세션 ID를 복사했습니다", body: id, level: "success", timeout: 2000 });
+  };
+  const onKey = (e, cx) => {
+    if (e.key === "escape") dismissMenu();
+    else if (e.key === "enter") copyId(cx);
+    else return;
+    cx.stop_propagation();
+  };
+  return v_flex().id("ai-sessions-row-menu").track_focus(handle).on_key_down(onKey)
+    .p(ROW_MENU.pad).rounded(8).bg(t.popover).text_size(12)
+    .child(h_flex().id("row-copy-id").h(ROW_MENU.item).flex_none().px(8).gap(8).items_center().rounded(6).cursor_pointer()
+      .text_color(t.foreground).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => copyId(cx))
+      .child(div().flex_1().child("세션 ID 복사")));
 }
