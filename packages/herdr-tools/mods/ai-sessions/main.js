@@ -2,11 +2,11 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, exec, home, layout, notify, openOverlay, panes, props, shared, run, spaces, terminals, theme, window } from "herdr";
 import {
-  LIMITS, FILTERS_KEY, MENU, normalizeFilters, applyFilters, activeFilterCount, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
+  LIMITS, FILTERS_KEY, MENU, ROW_MENU, rowMenuHeight, normalizeFilters, applyFilters, activeFilterCount, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
   mapRunning, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
-import { renderMenu } from "./menu.js";
+import { renderMenu, renderRowMenu } from "./menu.js";
 import { toolIcon } from "./tool-icon.js";
 
 const MOD = "ai-sessions";
@@ -18,9 +18,9 @@ const NARROW = 120;
 const OPENING_MS = 4000;
 // 사이드바 블록 하나로 Claude Code·Codex·Antigravity CLI 세션을 최근순으로 보여 주고, 눌러서 연다(실행 중이면 그 터미널로 이동).
 export default class AiSessions extends View {
-  // props { menu: true }로 열린 인스턴스는 필터 팝업 메뉴이고(menu.js), 그 외는 세션 목록이다.
+  // props { menu: true }로 열린 인스턴스는 필터 팝업 메뉴, props { rowMenu }는 세션 행 우클릭 메뉴이고(menu.js), 그 외는 세션 목록이다.
   init(_props, cx) {
-    if (props()?.menu) {
+    if (props()?.menu || props()?.rowMenu) {
       this.handle = cx.focus_handle();
       this.handle.focus();
       return;
@@ -152,6 +152,12 @@ export default class AiSessions extends View {
     openOverlay({ mod: "ai-sessions", kind: "popup", at: "pointer", width: MENU.width, height: menuHeight(), props: { menu: true } });
   }
 
+  // 세션 행 우클릭 메뉴. 행 클릭(activate)으로 번지지 않게 전파를 막는다.
+  openRowMenu(row, cx) {
+    cx.stop_propagation();
+    openOverlay({ mod: MOD, kind: "popup", at: "pointer", width: ROW_MENU.width, height: rowMenuHeight(), props: { rowMenu: { id: row.id } } });
+  }
+
   // 실행 중이면 그 터미널로 이동, 아니면 저장 세션을 새 탭에서 이어서 연다.
   activate(row, cx) {
     if (row.address) {
@@ -221,6 +227,7 @@ export default class AiSessions extends View {
 
   render(cx) {
     if (props()?.menu) return renderMenu(this.handle);
+    if (props()?.rowMenu) return renderRowMenu(this.handle);
     const t = theme();
     const shown = this.visibleNow();
     if (shown && !this.shown && !checking()) this.onShown(cx);
@@ -291,6 +298,7 @@ export default class AiSessions extends View {
       return v_flex().id(`ai-row-${row.key}`).h(48).px(8).gap(1).flex_none().justify_center().rounded(7)
         .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
         .on_click((_e, cx) => this.activate(row, cx))
+        .on_mouse_down("right", (_e, cx) => this.openRowMenu(row, cx))
         .child(h_flex().gap(7).items_center()
           .child(toolIcon(row.tool, 14))
           .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(row.title))
@@ -308,6 +316,7 @@ export default class AiSessions extends View {
       return h_flex().id(`ai-rail-${row.key}`).w(32).h(28).flex_none().relative().items_center().justify_center().rounded(6)
         .hover((s) => s.bg(t.hover)).cursor_pointer().tooltip(tip)
         .on_click((_e, cx) => this.activate(row, cx))
+        .on_mouse_down("right", (_e, cx) => this.openRowMenu(row, cx))
         .child(toolIcon(row.tool, 16))
         .when(Boolean(row.address), (el) => el.child(div().absolute().top(3).right(3).size(6).rounded_full().bg(color)));
     }));
