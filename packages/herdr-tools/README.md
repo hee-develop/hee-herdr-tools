@@ -42,6 +42,10 @@
 <td nowrap><img src="docs/icons/copy-link.svg" width="16" height="16" alt=""> <a href="mods/copy-link/README.md">copy-link</a></td>
 <td>터미널의 세션 ID 등 커스텀 복사 링크(<code>copy.invalid</code>)를 Cmd+클릭해 클립보드에 복사</td>
 </tr>
+<tr>
+<td nowrap><img src="docs/icons/ask-selection.svg" width="16" height="16" alt=""> <a href="mods/ask-selection/README.md">ask-selection</a></td>
+<td>Claude Code·Antigravity 세션에서 텍스트를 드래그하면 "이 내용으로 질문하기" 버튼을 띄워, 선택한 내용을 인용 형식으로 입력창에 붙여넣기</td>
+</tr>
 </table>
 
 ### 화면·창
