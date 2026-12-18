@@ -564,13 +564,43 @@ export function waitingRows(agentList, keyByAddress, byKey, now) {
   return rows.map(({ since: _since, ...row }) => row);
 }
 
+// 진행 중(working) 에이전트를 오래 진행한 순서(since 오름차순, null은 맨 뒤, 동률은 address 순)로. 요약 레코드가 없어도 행이 나온다.
+// 행: { address, key|null, tool|null, title, spaceName, elapsedMs|null, rec|null }.
+export function workingRows(agentList, keyByAddress, byKey, now) {
+  const rows = [];
+  for (const a of agentList ?? []) {
+    if (a.status !== "working") continue;
+    const key = keyByAddress?.get(a.address) ?? null;
+    const rec = key ? byKey?.get(key) ?? null : null;
+    const i = key ? key.indexOf(":") : -1;
+    rows.push({
+      address: a.address,
+      key,
+      tool: i > 0 ? key.slice(0, i) : null,
+      title: cleanTitle(rec?.title) || cleanTitle(a.title),
+      spaceName: a.space_name ?? "",
+      elapsedMs: Number.isFinite(a.since) ? Math.max(0, now - a.since) : null,
+      rec,
+      since: Number.isFinite(a.since) ? a.since : null,
+    });
+  }
+  rows.sort((x, y) => {
+    if (x.since == null && y.since == null) return x.address < y.address ? -1 : x.address > y.address ? 1 : 0;
+    if (x.since == null) return 1;
+    if (y.since == null) return -1;
+    return x.since - y.since || (x.address < y.address ? -1 : x.address > y.address ? 1 : 0);
+  });
+  return rows.map(({ since: _since, ...row }) => row);
+}
+
 // 지금 Herdr 터미널에서 실행 중인 세션(addressByKey: Map key -> address)의 레코드만 남겨 groupOf(record, address)(문자열 라벨)로 묶는다.
+// exclude(address의 Set)에 든 터미널은 뺀다(없으면 빼지 않는다).
 // 그룹 안은 summarizedAt 최근순, 그룹끼리는 가장 최근 레코드 순. 행은 레코드 필드에 address를 더한 것. -> [{ label, rows }]
-export function openGroups(records, { addressByKey, groupOf }) {
+export function openGroups(records, { addressByKey, groupOf, exclude }) {
   const groups = new Map();
   for (const r of records ?? []) {
     const address = addressByKey?.get(r.key);
-    if (!address) continue;
+    if (!address || exclude?.has(address)) continue;
     const label = groupOf(r, address);
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push({ ...r, address });

@@ -8,7 +8,7 @@ import {
   STATE_REL, MIN_GAP_MS, KEEP_DAYS, PAUSED_KEY, TICK_KEY, REQUEST_KEY,
   CLAUDE_TURNS_SCRIPT, CODEX_TURNS_SCRIPT, AGY_TURNS_SCRIPT, SUMMARIZE_SCRIPT, WRITE_SCRIPT, LIST_SCRIPT, PRUNE_SCRIPT,
   SUMMARY_SCHEMA, SYSTEM_PROMPT, USER_PROMPT,
-  parseTurns, buildDigest, parseSummary, detectTurnEnds, planRun, summaryFile, makeRecord, parseSummaries, invertRunning, waitingRows, openGroups, isBlockShown,
+  parseTurns, buildDigest, parseSummary, detectTurnEnds, planRun, summaryFile, makeRecord, parseSummaries, invertRunning, waitingRows, workingRows, openGroups, isBlockShown,
 } from "../mods/context-board/logic.js";
 
 const JQ = "/usr/bin/jq";
@@ -597,6 +597,44 @@ test("waitingRows: blocked·done만, 오래 기다린 순(since null은 맨 뒤)
   assert.deepEqual([rows[3].title, rows[3].line, rows[3].waitedMs], ["터미널 제목 4", "", null]);
   assert.deepEqual([rows[4].key, rows[4].tool, rows[4].title], [null, null, "키 없음"]);
   assert.deepEqual(waitingRows([], new Map(), new Map(), now), []);
+});
+
+test("workingRows: working만, 오래 진행한 순(since null은 맨 뒤, 동률은 address 순), rec 연결", () => {
+  const now = 10_000_000;
+  const rec = { key: "claude:a", title: "요약 제목", goal: "g", done: "d", next: "n", ask: "" };
+  const byKey = new Map([["claude:a", rec]]);
+  const keyByAddress = new Map([["t1", "claude:a"], ["t2", "codex:zzz"]]);
+  const rows = workingRows([
+    ag("t5", "working", { since: null, title: "키 없음 5" }),
+    ag("t1", "working", { since: now - 5 * 60000, space_name: "web" }),
+    ag("t2", "working", { since: now - 90 * 60000, title: "터미널 제목 2" }),
+    ag("t3", "blocked", { since: 1 }),
+    ag("t4", "idle", { since: 1 }),
+    ag("t6", "done", { since: 1 }),
+    ag("t7", "working", { since: now - 5 * 60000, title: "동률 7" }),
+    ag("t0", "working", { since: null, title: "키 없음 0" }),
+  ], keyByAddress, byKey, now);
+  assert.deepEqual(rows.map((r) => r.address), ["t2", "t1", "t7", "t0", "t5"]);
+  assert.deepEqual(rows[1], { address: "t1", key: "claude:a", tool: "claude", title: "요약 제목", spaceName: "web", elapsedMs: 5 * 60000, rec });
+  // 요약이 없으면 rec null, 제목은 터미널 title
+  assert.deepEqual([rows[0].key, rows[0].tool, rows[0].title, rows[0].rec, rows[0].elapsedMs], ["codex:zzz", "codex", "터미널 제목 2", null, 90 * 60000]);
+  // 키가 없으면 key·tool null, since null이면 elapsedMs null
+  assert.deepEqual([rows[3].key, rows[3].tool, rows[3].rec, rows[3].elapsedMs], [null, null, null, null]);
+  assert.deepEqual(workingRows([], new Map(), new Map(), now), []);
+  assert.deepEqual(workingRows(undefined, undefined, undefined, now), []);
+});
+
+test("openGroups: exclude에 든 터미널은 빠진다", () => {
+  const r = (key, at) => ({ key, cwd: null, summarizedAt: at, title: key });
+  const records = [r("claude:a", 1), r("claude:b", 2), r("codex:c", 3)];
+  const addressByKey = new Map([["claude:a", "t1"], ["claude:b", "t2"], ["codex:c", "t3"]]);
+  const groupOf = () => "g";
+  const groups = openGroups(records, { addressByKey, groupOf, exclude: new Set(["t2", "t3"]) });
+  assert.deepEqual(groups.map((g) => g.rows.map((x) => x.address)), [["t1"]]);
+  assert.deepEqual(openGroups(records, { addressByKey, groupOf, exclude: new Set(["t1", "t2", "t3"]) }), []);
+  // exclude가 없거나 비어 있으면 그대로
+  assert.equal(openGroups(records, { addressByKey, groupOf })[0].rows.length, 3);
+  assert.equal(openGroups(records, { addressByKey, groupOf, exclude: new Set() })[0].rows.length, 3);
 });
 
 test("openGroups: 실행 중인 세션만 남기고 address를 붙여 라벨로 묶는다", () => {

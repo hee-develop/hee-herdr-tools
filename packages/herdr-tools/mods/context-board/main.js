@@ -1,5 +1,5 @@
 // 맥락 보드: 에이전트의 턴이 끝날 때마다 세션을 LLM으로 요약해 파일로 저장하고(worker), 보드 화면(board)에서
-// "내 차례" 세션과 열려 있는 세션을 요약과 함께 보여 준다. 한 mod가 props로 역할을 나눈다:
+// "내 차례"(blocked·done) 세션, "진행 중"(working) 세션, 그 밖에 열려 있는(대기 중인) 세션을 요약과 함께 보여 준다. 한 mod가 props로 역할을 나눈다:
 //   props { worker: true }  레이아웃의 0px 블록에서 살아 있으며 화면에는 아무것도 그리지 않는다.
 //   props { panel: true }   우측 패널의 Context 탭. 보드 화면을 재사용하되 키보드를 가져가지 않고, 보일 때만 갱신한다.
 //   그 외                    팝업(mod.json의 overlay)으로 열리는 보드.
@@ -8,12 +8,12 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, checking, closeOverlay, exec, home, layout, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
+import { agents, checking, closeOverlay, exec, focused, home, layout, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import {
   STATE_REL, KEEP_DAYS, PAUSED_KEY, TICK_KEY, REQUEST_KEY, RUNNING_SCRIPT, LIST_SCRIPT, PRUNE_SCRIPT, WRITE_SCRIPT, SUMMARIZE_SCRIPT,
   SUMMARY_SCHEMA, SYSTEM_PROMPT, USER_PROMPT, TURN_SCRIPTS,
   parseRunning, mapRunning, invertRunning, parseTurns, buildDigest, parseSummary, parseSummaries, detectTurnEnds, planRun, summaryFile, makeRecord,
-  waitingRows, openGroups, pickSpace, fmtAge, folderLabel, isBlockShown,
+  waitingRows, workingRows, openGroups, pickSpace, fmtAge, folderLabel, isBlockShown,
 } from "./logic.js";
 import { toolIcon } from "./tool-icon.js";
 
@@ -29,6 +29,7 @@ const FS = {
   panelTitle: 11.5, // 다른 패널 탭(ai-sessions)의 머리줄과 맞춘다.
   summaryLH: "19px", emptyLH: "20px",
   icon: 16, indent: 24, labelW: 38, buttonH: 22, toggleH: 24,
+  rowMx: 2, // 행(선택·hover 배경)의 좌우 바깥 여백. 글자 위치가 칸 제목과 맞도록 행의 안쪽 여백(px)에서 같은 만큼 뺀다.
 };
 
 const stateDir = () => `${home()}/${STATE_REL}`;
@@ -278,13 +279,28 @@ export default class ContextBoard extends View {
     return div().px(this.panel ? 8 : 12).py(6).text_size(FS.empty).line_height(FS.emptyLH).text_color(t.dim).child(text);
   }
 
+  // 이 세션을 지금 요약해 달라고 worker에 요청하는 버튼. 행 클릭(이동)으로 번지지 않게 requestedAt을 남긴다.
+  requestButton(t, id, address) {
+    return h_flex().id(id).h(FS.buttonH).px(8).flex_none().items_center().justify_center().rounded(5)
+      .text_size(FS.button).text_color(t.foreground).bg(t.raised).cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .tooltip("이 세션을 지금 요약합니다")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.requestedAt = Date.now();
+        setShared(REQUEST_KEY, { address, at: Date.now() });
+      })
+      .child("요약");
+  }
+
   waitingList(t, rows, byKey, now) {
     if (rows.length === 0) return [this.empty(t, "기다리는 세션이 없습니다.")];
     return rows.map((row) => {
       const hasSummary = row.key != null && byKey.has(row.key);
       const dot = t[row.status] ?? t.accent;
       const panel = this.panel;
-      return v_flex().id(`ctx-w-${row.address}`).px(panel ? 8 : 12).py(6).gap(2).rounded(7).cursor_pointer()
+      return v_flex().id(`ctx-w-${row.address}`).mx(FS.rowMx).px(panel ? 6 : 10).py(6).gap(2).rounded(7).cursor_pointer()
+        .when(row.address === this.focusedAddress, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click(() => {
           // 안쪽 요약 버튼의 클릭이 행까지 올라오면 이동하지 않는다.
@@ -297,17 +313,7 @@ export default class ContextBoard extends View {
           .when(!panel, (el) => el.child(div().max_w(160).flex_none().truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
           .child(div().flex_none().text_size(FS.meta).text_color(t.dim).child(row.waitedMs == null ? "" : fmtAge(row.waitedMs)))
           .child(div().size(7).rounded_full().flex_none().bg(dot))
-          .when(row.key != null && !hasSummary, (el) => el.child(
-            h_flex().id(`ctx-req-${row.address}`).h(FS.buttonH).px(8).flex_none().items_center().justify_center().rounded(5)
-              .text_size(FS.button).text_color(t.foreground).bg(t.raised).cursor_pointer()
-              .hover((s) => s.bg(t.hover))
-              .tooltip("이 세션을 지금 요약합니다")
-              .on_click((_e, cx) => {
-                cx.stop_propagation();
-                this.requestedAt = Date.now();
-                setShared(REQUEST_KEY, { address: row.address, at: Date.now() });
-              })
-              .child("요약"))))
+          .when(row.key != null && !hasSummary, (el) => el.child(this.requestButton(t, `ctx-req-${row.address}`, row.address))))
         .when(panel && row.spaceName !== "", (el) => el.child(div().pl(FS.indent).min_w(0).truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
         .when(row.line !== "", (el) => el.child(div().pl(FS.indent).text_size(FS.summary).line_height(FS.summaryLH).text_color(t.muted).child(row.line)));
     });
@@ -319,13 +325,44 @@ export default class ContextBoard extends View {
       .child(div().flex_1().min_w(0).text_size(FS.summary).line_height(FS.summaryLH).text_color(t.muted).child(text));
   }
 
-  // 지금 Herdr 터미널에서 실행 중인 세션의 요약. 행을 누르면 그 터미널로 이동한다.
+  // 진행 중(working) 에이전트. 요약이 없어도 행이 나오며, 있으면 목표·한 일·다음·질문을 보여 준다.
+  workingList(t, rows, byKey, now) {
+    if (rows.length === 0) return [this.empty(t, "진행 중인 세션이 없습니다.")];
+    const panel = this.panel;
+    return rows.map((row) => {
+      const hasSummary = row.key != null && byKey.has(row.key);
+      const rec = row.rec;
+      const lines = rec
+        ? [["목표", rec.goal], ["한 일", rec.done], ["다음", rec.next], ["질문", rec.ask]].filter(([, text]) => text !== "")
+        : [];
+      return v_flex().id(`ctx-p-${row.address}`).mx(FS.rowMx).px(panel ? 6 : 10).py(6).gap(3).rounded(7).cursor_pointer()
+        .when(row.address === this.focusedAddress, (el) => el.bg(t.selected))
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => {
+          if (this.requestedAt && Date.now() - this.requestedAt < 300) return;
+          this.goTo(row.address);
+        })
+        .child(h_flex().gap(8).items_center()
+          .child(row.tool ? toolIcon(row.tool, FS.icon) : div().size(FS.icon).flex_none())
+          .child(div().flex_1().min_w(0).truncate().text_size(FS.rowTitle).text_color(t.foreground).child(row.title))
+          .when(!panel, (el) => el.child(div().max_w(160).flex_none().truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
+          .child(div().flex_none().text_size(FS.meta).text_color(t.dim).child(row.elapsedMs == null ? "" : fmtAge(row.elapsedMs)))
+          .child(div().size(7).rounded_full().flex_none().bg(t.working ?? t.accent))
+          .when(row.key != null && !hasSummary, (el) => el.child(this.requestButton(t, `ctx-preq-${row.address}`, row.address))))
+        .when(panel && row.spaceName !== "", (el) => el.child(div().pl(FS.indent).min_w(0).truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
+        .when(lines.length > 0, (el) => el.child(v_flex().pl(FS.indent).gap(1)
+          .children(lines.map(([label, text]) => this.summaryLine(t, label, text)))));
+    });
+  }
+
+  // 대기 중(idle이거나 상태 없음)이면서 Herdr 터미널에서 실행 중인 세션의 요약. 행을 누르면 그 터미널로 이동한다.
   openList(t, groups, now) {
     if (!this.runningLoaded) return [this.empty(t, "세션을 확인하는 중입니다.")];
-    if (groups.length === 0) return [this.empty(t, "열려 있는 세션의 요약이 아직 없습니다. 에이전트의 턴이 끝나면 여기에 나타납니다.")];
+    if (groups.length === 0) return [this.empty(t, "대기 중인 세션의 요약이 없습니다.")];
     return groups.flatMap((g, gi) => [
       div().id(`ctx-g-${gi}`).px(this.panel ? 8 : 12).pt(gi === 0 ? 2 : 10).pb(2).text_size(FS.group).font_medium().text_color(t.foreground).child(g.label),
-      ...g.rows.map((rec) => v_flex().id(`ctx-r-${rec.key}`).px(this.panel ? 8 : 12).py(6).gap(3).rounded(7).cursor_pointer()
+      ...g.rows.map((rec) => v_flex().id(`ctx-r-${rec.key}`).mx(FS.rowMx).px(this.panel ? 6 : 10).py(6).gap(3).rounded(7).cursor_pointer()
+        .when(rec.address === this.focusedAddress, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click(() => this.goTo(rec.address))
         .child(h_flex().gap(8).items_center()
@@ -361,12 +398,18 @@ export default class ContextBoard extends View {
       if (!checking()) this.loadList(cx);
     }
     const now = Date.now();
+    // 지금 보고 있는 터미널. 그 세션의 행은 세 칸 모두에서 배경을 강조한다.
+    this.focusedAddress = focused()?.terminal ?? null;
     const paused = shared(PAUSED_KEY) === true;
     const byKey = new Map(this.records.map((r) => [r.key, r]));
     const terms = terminals();
     const addressByKey = mapRunning(terms, this.procs, this.ppid);
     const keyByAddress = invertRunning(addressByKey);
-    const waiting = waitingRows(agents(), keyByAddress, byKey, now);
+    const agentList = agents();
+    const waiting = waitingRows(agentList, keyByAddress, byKey, now);
+    const working = workingRows(agentList, keyByAddress, byKey, now);
+    // 내 차례·진행 중 칸에 나온 터미널은 열린 세션에서 뺀다.
+    const busy = new Set(agentList.filter((a) => a.status === "working" || a.status === "blocked" || a.status === "done").map((a) => a.address));
     const spaceList = spaces();
     const paneList = panes();
     const h = home();
@@ -374,6 +417,7 @@ export default class ContextBoard extends View {
     const termByAddress = new Map(terms.map((x) => [x.address, x]));
     const groups = openGroups(this.records, {
       addressByKey,
+      exclude: busy,
       groupOf: (rec, address) => {
         const spaceId = termByAddress.get(address)?.labels?.["herdr.space"];
         return spaceList.find((sp) => sp.id === spaceId)?.name || pickSpace(spaceList, paneList, rec.cwd)?.name || folderLabel(rec.cwd, h) || "기타";
@@ -391,6 +435,8 @@ export default class ContextBoard extends View {
       .child(v_flex().id("ctx-scroll").flex_1().min_h(0).px(this.panel ? 0 : 4).pb(10).overflow_y_scrollbar().mode("hover")
         .child(this.sectionTitle(t, "내 차례"))
         .children(this.waitingList(t, waiting, byKey, now))
+        .child(this.sectionTitle(t, "진행 중"))
+        .children(this.workingList(t, working, byKey, now))
         .child(this.sectionTitle(t, "열린 세션"))
         .children(this.openList(t, groups, now)));
   }
