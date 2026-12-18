@@ -45,6 +45,11 @@
 - 커밋 제목은 Conventional Commits를 따릅니다. 접두어(`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` 등)는 영어로, 제목은 한글로 씁니다. 예: `docs: 저장소 CLAUDE.md 추가` 이 규칙은 브랜치의 커밋에만 적용됩니다. main에는 PR 제목이 남습니다.
 - PR 제목에는 접두어를 붙이지 않고 평문으로 씁니다. 예: `CLAUDE.md 추가`, `알림 헬퍼가 알림을 보내지 못하는 문제 수정`, `herdr 세션을 읽으면 macOS의 알림을 제거하는 기능 추가`
 - 병합은 squash만 허용됩니다. 작업은 브랜치에서 하고 PR로 병합합니다.
+- 작업은 반드시 worktree에서 합니다. 본체 폴더는 다른 세션이 동시에 쓰고 있을 수 있어, 거기서 브랜치를 바꾸면 그 세션의 미커밋 변경이 엉뚱한 브랜치에 섞입니다.
+  - 시작할 때 `git worktree add ../hee-tool-settings-wt/<이름> -b <브랜치> origin/main`으로 폴더를 따로 만들고, git·테스트·설치 명령은 그 폴더에서만 실행합니다.
+  - 본체 폴더에서는 `git switch`·`checkout`·`stash`·`reset`·`commit`을 하지 않습니다.
+  - 서브에이전트에 맡길 때도 worktree 경로를 넘기고, 본체 폴더에서 git 명령을 쓰지 말라고 적습니다.
+  - PR이 병합되면 `git worktree remove <경로>`로 정리합니다.
 - 저장소 설정이 squash 커밋 제목으로 PR 제목을, 본문으로 브랜치 커밋 메시지 목록을 씁니다. 그래서 `gh pr merge --squash`에 `--subject`를 넣지 않습니다. 넣으면 설정을 덮어써서 main 제목이 PR 제목과 달라집니다.
 - `--body ""`로 본문을 비우지 않습니다. 브랜치 커밋 본문과 `Co-Authored-By` 트레일러가 main에서 사라집니다.
 - main에 남는 제목은 PR 제목 하나뿐이고 병합 뒤에는 고칠 수 없으므로, 병합 전에 PR 제목에 접두어가 없는지 확인합니다.
