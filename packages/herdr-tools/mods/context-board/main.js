@@ -29,6 +29,7 @@ const FS = {
   panelTitle: 11.5, // 다른 패널 탭(ai-sessions)의 머리줄과 맞춘다.
   summaryLH: "19px", emptyLH: "20px",
   icon: 16, indent: 24, labelW: 38, buttonH: 22, toggleH: 24,
+  rowMx: 2, // 행(선택·hover 배경)의 좌우 바깥 여백. 글자 위치가 칸 제목과 맞도록 행의 안쪽 여백(px)에서 같은 만큼 뺀다.
 };
 
 const stateDir = () => `${home()}/${STATE_REL}`;
@@ -298,7 +299,7 @@ export default class ContextBoard extends View {
       const hasSummary = row.key != null && byKey.has(row.key);
       const dot = t[row.status] ?? t.accent;
       const panel = this.panel;
-      return v_flex().id(`ctx-w-${row.address}`).px(panel ? 8 : 12).py(6).gap(2).rounded(7).cursor_pointer()
+      return v_flex().id(`ctx-w-${row.address}`).mx(FS.rowMx).px(panel ? 6 : 10).py(6).gap(2).rounded(7).cursor_pointer()
         .when(row.address === this.focusedAddress, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click(() => {
@@ -334,7 +335,7 @@ export default class ContextBoard extends View {
       const lines = rec
         ? [["목표", rec.goal], ["한 일", rec.done], ["다음", rec.next], ["질문", rec.ask]].filter(([, text]) => text !== "")
         : [];
-      return v_flex().id(`ctx-p-${row.address}`).px(panel ? 8 : 12).py(6).gap(3).rounded(7).cursor_pointer()
+      return v_flex().id(`ctx-p-${row.address}`).mx(FS.rowMx).px(panel ? 6 : 10).py(6).gap(3).rounded(7).cursor_pointer()
         .when(row.address === this.focusedAddress, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click(() => {
@@ -360,7 +361,7 @@ export default class ContextBoard extends View {
     if (groups.length === 0) return [this.empty(t, "대기 중인 세션의 요약이 없습니다.")];
     return groups.flatMap((g, gi) => [
       div().id(`ctx-g-${gi}`).px(this.panel ? 8 : 12).pt(gi === 0 ? 2 : 10).pb(2).text_size(FS.group).font_medium().text_color(t.foreground).child(g.label),
-      ...g.rows.map((rec) => v_flex().id(`ctx-r-${rec.key}`).px(this.panel ? 8 : 12).py(6).gap(3).rounded(7).cursor_pointer()
+      ...g.rows.map((rec) => v_flex().id(`ctx-r-${rec.key}`).mx(FS.rowMx).px(this.panel ? 6 : 10).py(6).gap(3).rounded(7).cursor_pointer()
         .when(rec.address === this.focusedAddress, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover))
         .on_click(() => this.goTo(rec.address))
