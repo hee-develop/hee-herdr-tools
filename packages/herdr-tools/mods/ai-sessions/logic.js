@@ -81,6 +81,8 @@ exit 0`;
 
 // sh -c AGY_SCRIPT ai-sessions <home>: Antigravity CLI 대화 요약 DB에서 최신 40개를 JSON 배열로 낸다(DB가 없으면 빈 출력).
 // DB가 WAL 모드이고 -shm 파일이 없으면 -readonly 로는 열리지 않으므로, 그때는 임시 폴더로 복사해(-wal 포함) 읽는다.
+// DB JSON 뒤에 history.jsonl(대화형 입력 기록)에 나온 conversationId 줄들을 "#history" 구분 줄과 함께 낸다(파일이 없으면 구분 줄도 없음).
+// `agy -p` 같은 비대화형 대화는 DB에 남지만 history.jsonl에는 기록이 없어서, parseAgy가 이것으로 거른다.
 export const AGY_QUERY = "select conversation_id id, title, preview, cast(strftime('%s', last_modified_time) as integer) mtime, workspace_uris ws from conversation_summaries where nesting_depth=0 and killed=0 order by last_modified_time desc limit 40";
 export const AGY_SCRIPT = String.raw`db=$1/.gemini/antigravity-cli/conversation_summaries.db
 [ -f "$db" ] || exit 0
@@ -93,15 +95,22 @@ if [ -z "$out" ]; then
   rm -rf "$tmp"
 fi
 printf '%s\n' "$out"
+h=$1/.gemini/antigravity-cli/history.jsonl
+if [ -f "$h" ]; then
+  echo '#history'
+  grep -oE '"conversationId":"[0-9a-fA-F-]{36}"' "$h" 2>/dev/null | sort -u
+fi
 exit 0`;
 
 // sh -c RUNNING_SCRIPT ai-sessions <home>: 섹션 접두어로 나눈 한 번의 출력.
-//   "#ps": "pid ppid" 줄들, "#claude": ~/.claude/sessions/*.json 한 파일당 한 줄,
-//   "#lsof": 실행 중인 codex·agy 프로세스가 연 rollout 파일과 agy presence lock("p<pid>" 줄 뒤에 "n<경로>" 줄).
+//   "#ps": "pid ppid lstart" 줄들(lstart는 UTC·C 로캘의 시작 시각, sessions json의 procStart와 대조해 PID 재사용을 거른다),
+//   "#claude": ~/.claude/sessions/*.json 한 파일당 한 줄,
+//   "#lsof": 실행 중인 codex·agy 프로세스가 연 rollout 파일과 agy presence lock("p<pid>" 줄 뒤에 "n<경로>" 줄),
+//   "#args": lsof에서 찾은 pid들의 명령줄("pid args" 줄들, pid가 없으면 섹션도 없음). 비대화형(agy -p, codex exec) 판정에 쓴다.
 // agy는 CLI의 presence 폴더(antigravity-cli)만 본다: IDE 쪽 antigravity/presence 는 터미널 세션이 아니다.
 export const RUNNING_SCRIPT = String.raw`home=$1
 echo '#ps'
-ps -axo pid=,ppid= 2>/dev/null
+LC_ALL=C TZ=UTC ps -axo pid=,ppid=,lstart= 2>/dev/null
 echo '#claude'
 for f in "$home"/.claude/sessions/*.json; do
   [ -f "$f" ] || continue
@@ -109,7 +118,13 @@ for f in "$home"/.claude/sessions/*.json; do
   echo
 done
 echo '#lsof'
-/usr/sbin/lsof -w -c codex -c agy -Fpn 2>/dev/null | grep -E '^p|rollout-.*\.jsonl$|antigravity-cli/presence/.*\.lock$'
+l=$(/usr/sbin/lsof -w -c codex -c agy -Fpn 2>/dev/null | grep -E '^p|rollout-.*\.jsonl$|antigravity-cli/presence/.*\.lock$')
+printf '%s\n' "$l"
+pids=$(printf '%s\n' "$l" | sed -n 's/^p//p' | sort -un | paste -sd, -)
+if [ -n "$pids" ]; then
+  echo '#args'
+  ps -ww -o pid=,args= -p "$pids" 2>/dev/null
+fi
 exit 0`;
 
 // ---------------------------------------------------------------------------
@@ -292,10 +307,13 @@ export function fileUriToPath(uri) {
 }
 
 // AGY_SCRIPT 출력 -> 항목 배열(최근 DAYS일 안). title이 비면 preview, 그것도 없으면 "(제목 없음)". 작업 폴더가 없으면 cwd는 null.
+// "#history" 구분 줄이 있으면 그 뒤 conversationId 집합에 없는 대화(비대화형 `agy -p`)는 뺀다. 구분 줄이 없으면(history.jsonl 없음) 거르지 않는다.
 export function parseAgy(out, nowMs) {
+  const [dbPart, ...rest] = String(out ?? "").split(/^#history$/m);
+  const history = rest.length ? new Set((rest.join("\n").match(new RegExp(UUID, "gi")) ?? []).map((s) => s.toLowerCase())) : null;
   let rows;
   try {
-    rows = JSON.parse(String(out ?? "").trim() || "[]");
+    rows = JSON.parse(dbPart.trim() || "[]");
   } catch (_e) {
     return [];
   }
@@ -303,6 +321,7 @@ export function parseAgy(out, nowMs) {
   const items = [];
   for (const r of rows) {
     if (!r || typeof r.id !== "string") continue;
+    if (history && !history.has(r.id.toLowerCase())) continue;
     const mtime = Number(r.mtime);
     if (!Number.isFinite(mtime) || mtime * 1000 < nowMs - DAYS * DAY_MS) continue;
     let cwd = null;
@@ -318,10 +337,33 @@ export function parseAgy(out, nowMs) {
 // ---------------------------------------------------------------------------
 // 실행 중인 세션
 
+// 실행 중 결과를 믿는 최대 시간(ms). 스캔이 이보다 오래 성공하지 못했으면(실패, 패널 숨김) 실행 중 정보를 쓰지 않는다.
+export const RUNNING_STALE_MS = 15000;
+
+// 마지막 성공 스캔(runningAt, ms)이 15초 안이면 procs를, 아니면(첫 스캔 전 포함) 빈 배열을 돌려준다.
+export function freshProcs(procs, runningAt, now) {
+  if (!Number.isFinite(runningAt) || now - runningAt >= RUNNING_STALE_MS) return [];
+  return procs ?? [];
+}
+
+// 명령줄이 비대화형인가. agy는 -p/--print/--prompt(=값 포함, 대시 1-2개) 토큰이 있으면, codex는 실행 파일 다음 토큰이 exec(e)이면 비대화형이다.
+// `--prompt-interactive`·`-i`는 대화형이다. args가 없으면 판정하지 않는다(false).
+export function isHeadlessArgs(tool, args) {
+  if (typeof args !== "string") return false;
+  const tokens = args.trim().split(/\s+/);
+  if (tool === "agy") return tokens.some((t) => /^--?(p|print|prompt)(=|$)/.test(t));
+  if (tool === "codex") return tokens[1] === "exec" || tokens[1] === "e";
+  return false;
+}
+
 // RUNNING_SCRIPT 출력 -> { ppid: Map(pid -> ppid), procs: [{ tool, pid, id }] }.
 // Claude는 sessions/<pid>.json의 pid가 ps에 살아 있을 때만 포함한다(죽은 pid 파일이 남아 있음).
+// 그 pid의 ps 시작 시각이 json의 procStart와 다르면 PID가 재사용된 낡은 파일이라 뺀다(procStart가 없으면 비교 생략).
+// entrypoint가 sdk로 시작하는(`claude -p` 등) 비대화형 세션과, #args로 비대화형임이 확인된 agy·codex는 뺀다.
 export function parseRunning(out) {
   const ppid = new Map();
+  const lstart = new Map();
+  const args = new Map();
   const procs = [];
   const seen = new Set();
   const add = (tool, pid, id) => {
@@ -331,29 +373,42 @@ export function parseRunning(out) {
     procs.push({ tool, pid, id });
   };
   const claude = [];
+  const lsof = [];
   let mode = "";
   let pid = 0;
   for (const line of String(out ?? "").split("\n")) {
-    if (line === "#ps" || line === "#claude" || line === "#lsof") { mode = line; continue; }
+    if (line === "#ps" || line === "#claude" || line === "#lsof" || line === "#args") { mode = line; continue; }
     if (mode === "#ps") {
-      const m = /^\s*(\d+)\s+(\d+)\s*$/.exec(line);
-      if (m) ppid.set(toInt(m[1]), toInt(m[2]));
+      const m = /^\s*(\d+)\s+(\d+)(?:\s+(.*?))?\s*$/.exec(line);
+      if (!m) continue;
+      ppid.set(toInt(m[1]), toInt(m[2]));
+      if (m[3]) lstart.set(toInt(m[1]), m[3].replace(/\s+/g, " "));
     } else if (mode === "#claude") {
       if (!line.startsWith("{")) continue;
       try {
         const o = JSON.parse(line);
-        if (Number.isInteger(o.pid) && typeof o.sessionId === "string") claude.push({ pid: o.pid, id: o.sessionId });
+        if (Number.isInteger(o.pid) && typeof o.sessionId === "string") claude.push({ pid: o.pid, id: o.sessionId, entrypoint: o.entrypoint, procStart: o.procStart });
       } catch (_e) { /* 잘린 파일은 무시 */ }
+    } else if (mode === "#args") {
+      const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+      if (m) args.set(toInt(m[1]), m[2]);
     } else if (mode === "#lsof") {
       if (line.startsWith("p")) { pid = toInt(line.slice(1)); continue; }
       if (!line.startsWith("n")) continue;
       const rollout = new RegExp(`rollout-.*?(${UUID})\\.jsonl$`, "i").exec(line);
-      if (rollout) { add("codex", pid, rollout[1].toLowerCase()); continue; }
+      if (rollout) { lsof.push(["codex", pid, rollout[1].toLowerCase()]); continue; }
       const lock = new RegExp(`antigravity-cli/presence/(${UUID})\\.lock$`, "i").exec(line);
-      if (lock) add("agy", pid, lock[1].toLowerCase());
+      if (lock) lsof.push(["agy", pid, lock[1].toLowerCase()]);
     }
   }
-  for (const c of claude) if (ppid.has(c.pid)) add("claude", c.pid, c.id);
+  for (const [tool, p, id] of lsof) if (!isHeadlessArgs(tool, args.get(p))) add(tool, p, id);
+  for (const c of claude) {
+    if (!ppid.has(c.pid)) continue;
+    if (typeof c.entrypoint === "string" && c.entrypoint.startsWith("sdk")) continue;
+    const started = lstart.get(c.pid);
+    if (typeof c.procStart === "string" && started && c.procStart.trim().replace(/\s+/g, " ") !== started) continue;
+    add("claude", c.pid, c.id);
+  }
   return { ppid, procs };
 }
 

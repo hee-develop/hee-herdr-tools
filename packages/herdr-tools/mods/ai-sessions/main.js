@@ -4,7 +4,7 @@ import { agents, checking, exec, home, layout, notify, openOverlay, panes, props
 import {
   LIMITS, FILTERS_KEY, MENU, ROW_MENU, rowMenuHeight, normalizeFilters, applyFilters, activeFilterCount, fmtClock, menuHeight, CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
   isModShown, parseClaudeList, selectClaudeFiles, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning,
-  mapRunning, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
+  mapRunning, freshProcs, buildRows, resumeArgv, pickSpace, fmtAge, placeLabel, clickHint,
 } from "./logic.js";
 import { renderMenu, renderRowMenu } from "./menu.js";
 import { toolIcon } from "./tool-icon.js";
@@ -29,6 +29,7 @@ export default class AiSessions extends View {
     this.claudeCache = new Map(); // 경로 -> { mtime, rec }
     this.procs = [];
     this.ppid = new Map();
+    this.runningAt = null; // 마지막으로 성공한 실행 중 스캔 시각(ms)
     this.opening = new Map(); // 세션 키 -> "여는 중" 종료 시각(ms)
     this.width = 268;
     this.loaded = false;
@@ -75,7 +76,8 @@ export default class AiSessions extends View {
       const parsed = parseRunning(r.stdout);
       this.procs = parsed.procs;
       this.ppid = parsed.ppid;
-    } catch (_e) { /* 이전 결과를 유지한다 */ }
+      this.runningAt = Date.now(); // 성공한 스캔 시각. render는 오래된 결과를 쓰지 않는다.
+    } catch (_e) { /* 이전 결과는 두되 runningAt이 갱신되지 않아 오래되면 render가 무시한다 */ }
     this.scanningRunning = false;
     if (requestStored) this.requestStoredForMissing(cx);
     cx.notify();
@@ -238,8 +240,8 @@ export default class AiSessions extends View {
     const terms = terminals();
     const agentByAddress = new Map(agents().map((a) => [a.address, a]));
     const termByAddress = new Map(terms.map((x) => [x.address, x]));
-    const running = mapRunning(terms, this.procs, this.ppid);
     const now = Date.now();
+    const running = mapRunning(terms, freshProcs(this.procs, this.runningAt, now), this.ppid);
     const all = buildRows([...this.byTool.claude, ...this.byTool.codex, ...this.byTool.agy], running, terms, now);
     const filters = normalizeFilters(shared(FILTERS_KEY));
     const filterCount = activeFilterCount(filters);
