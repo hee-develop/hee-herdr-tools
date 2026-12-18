@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   CLAUDE_LIST_SCRIPT, CLAUDE_PARSE_SCRIPT, CODEX_SCRIPT, AGY_SCRIPT, AGY_QUERY, RUNNING_SCRIPT,
-  parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isModShown,
+  parseClaudeList, selectClaudeFiles, claudeIdOf, isCachedSdk, claudeFilesToParse, parseClaudeRecords, claudeItem, parseCodex, parseAgy, parseRunning, isHeadlessArgs, freshProcs, RUNNING_STALE_MS, isModShown,
   mapRunning, buildRows, normalizeFilters, toggleTool, setFilter, activeFilterCount, applyFilters, DEFAULT_FILTERS, PERIOD_OPTIONS, fmtClock, menuHeight, menuDividers, MENU, resumeArgv, pickSpace, fmtAge, folderLabel, placeLabel, clickHint, fileUriToPath, cleanTitle, UNTITLED,
 } from "../mods/ai-sessions/logic.js";
 
@@ -228,6 +228,37 @@ test("agy: DB 스크립트와 파서(제목 대체, URI 디코드, 빈 ws, 30일
   } finally { rm(); }
 });
 
+function makeAgyDb(home, rows) {
+  const db = path.join(home, ".gemini/antigravity-cli/conversation_summaries.db");
+  fs.mkdirSync(path.dirname(db), { recursive: true });
+  const sql = "create table conversation_summaries (conversation_id text, title text, preview text, last_modified_time text, workspace_uris text, nesting_depth integer, killed integer);\n"
+    + rows.map((id, i) => `insert into conversation_summaries values ('${id}', 't${i}', '', strftime('%Y-%m-%d %H:%M:%S', datetime('now','-${i + 1} hour')) || '.000000+00:00', '[]', 0, 0);`).join("\n");
+  execFileSync(SQLITE, [db, sql]);
+}
+
+test("agy: history.jsonl에 기록된 대화만 남긴다(구분 줄이 있으면 필터, 없으면 전부)", { skip: !HAS_SQLITE }, () => {
+  const { home, write, rm } = makeHome();
+  try {
+    makeAgyDb(home, [ID(1), ID(2), ID(3)]);
+    assert.deepEqual(parseAgy(sh(AGY_SCRIPT, home, AGY_QUERY), Date.now()).map((i) => i.id), [ID(1), ID(2), ID(3)]); // history.jsonl 없음
+    write(".gemini/antigravity-cli/history.jsonl", jl({ text: "hi", conversationId: ID(2) }, { text: "대화 없음" }, '{"text":"x","conversationId":"' + ID(3) + '"}'));
+    const out = sh(AGY_SCRIPT, home, AGY_QUERY);
+    assert.ok(out.includes("\n#history\n"));
+    assert.deepEqual(parseAgy(out, Date.now()).map((i) => i.id), [ID(2), ID(3)]);
+    write(".gemini/antigravity-cli/history.jsonl", ""); // 파일은 있으나 기록 없음: 전부 비대화형
+    assert.deepEqual(parseAgy(sh(AGY_SCRIPT, home, AGY_QUERY), Date.now()), []);
+  } finally { rm(); }
+});
+
+test("parseAgy: #history 구분 줄이 있으면 미기록 id 제외, 없으면 전부, 대소문자 무시", () => {
+  const json = JSON.stringify([{ id: ID(1), title: "a", mtime: 4102444800 }, { id: ID(2).toUpperCase(), title: "b", mtime: 4102444800 }, { id: "x", title: "c", mtime: 4102444800 }]);
+  const now = 4102444800 * 1000;
+  assert.deepEqual(parseAgy(json, now).map((i) => i.title), ["a", "b", "c"]);
+  assert.deepEqual(parseAgy(`${json}\n#history\n"conversationId":"${ID(2)}"\n`, now).map((i) => i.title), ["b"]);
+  assert.deepEqual(parseAgy(`${json}\n#history\n`, now), []);
+  assert.deepEqual(parseAgy("#history\n", now), []);
+});
+
 test("agy: DB가 없으면 빈 목록, 이상한 출력도 안전", () => {
   const { home, rm } = makeHome();
   try {
@@ -277,6 +308,71 @@ test("parseRunning: ps 표, Claude sessions(죽은 pid 제외), lsof의 codex ro
   assert.deepEqual(parseRunning(undefined), { ppid: new Map(), procs: [] });
 });
 
+const lines = (...sections) => sections.join("\n");
+const rolloutN = (u) => `n/Users/x/.codex/sessions/2026/12/08/rollout-2026-12-08T10-00-00-${u}.jsonl`;
+const lockN = (u) => `n/Users/x/.gemini/antigravity-cli/presence/${u}.lock`;
+
+test("parseRunning: entrypoint가 sdk로 시작하는 Claude(claude -p)는 제외, cli·없음은 포함", () => {
+  const out = lines("#ps", "1 0", "10 1", "11 1", "12 1", "13 1", "#claude",
+    JSON.stringify({ pid: 10, sessionId: "sdk-cli", entrypoint: "sdk-cli" }),
+    JSON.stringify({ pid: 11, sessionId: "sdk-ts", entrypoint: "sdk-ts" }),
+    JSON.stringify({ pid: 12, sessionId: "cli", entrypoint: "cli" }),
+    JSON.stringify({ pid: 13, sessionId: "none" }));
+  assert.deepEqual(parseRunning(out).procs.map((p) => p.id), ["cli", "none"]);
+});
+
+test("parseRunning: procStart는 ps lstart와 공백 정규화 후 대조(불일치 제외, 일치·null·lstart 없음 포함)", () => {
+  const out = lines("#ps", "1 0", "10 1 Fri Dec 11 02:17:40 2026", "11 1 Fri Dec  4 02:17:40 2026", "12 1 Fri Dec 11 02:17:40 2026", "13 1", "#claude",
+    JSON.stringify({ pid: 10, sessionId: "same", procStart: "Fri Dec 11 02:17:40 2026" }),
+    JSON.stringify({ pid: 11, sessionId: "pad", procStart: "Fri Dec 4 02:17:40 2026" }),
+    JSON.stringify({ pid: 12, sessionId: "reused", procStart: "Mon Nov  2 01:00:00 2026" }),
+    JSON.stringify({ pid: 13, sessionId: "nolstart", procStart: "Mon Nov  2 01:00:00 2026" }));
+  assert.deepEqual(parseRunning(out).procs.map((p) => p.id), ["same", "pad", "nolstart"]);
+  const nul = lines("#ps", "1 0", "10 1 Fri Dec 11 02:17:40 2026", "#claude", JSON.stringify({ pid: 10, sessionId: "n", procStart: null }));
+  assert.deepEqual(parseRunning(nul).procs.map((p) => p.id), ["n"]);
+  assert.equal(parseRunning(nul).ppid.get(10), 1);
+});
+
+test("parseRunning: #args로 agy -p·--print·-prompt=x와 codex exec 제외, --prompt-interactive·args 없는 pid는 포함", () => {
+  const u = (n) => ID(n);
+  const out = lines("#ps", "1 0", "#claude", "#lsof",
+    "p10", lockN(u(1)), "p11", lockN(u(2)), "p12", lockN(u(3)), "p13", lockN(u(4)), "p14", lockN(u(5)), "p15", rolloutN(u(6)), "p16", rolloutN(u(7)), "p17", rolloutN(u(8)),
+    "#args",
+    "  10 /usr/local/bin/agy -p hello",
+    "  11 /usr/local/bin/agy --print x",
+    "  12 /usr/local/bin/agy -prompt=x",
+    "  13 /usr/local/bin/agy --prompt-interactive hi",
+    "  14 /usr/local/bin/agy",
+    "  15 /usr/local/bin/codex exec do it",
+    "  16 /usr/local/bin/codex resume abc");
+  const got = parseRunning(out).procs.map((p) => [p.tool, p.pid]);
+  assert.deepEqual(got, [["agy", 13], ["agy", 14], ["codex", 16], ["codex", 17]]);
+});
+
+test("parseRunning: 옛 #ps 형식(pid ppid만)도 파싱, 시작 시각 비교는 생략", () => {
+  const out = lines("#ps", "1 0", "200 1", "#claude", JSON.stringify({ pid: 200, sessionId: "c", procStart: "Fri Dec 11 02:17:40 2026" }));
+  assert.deepEqual(parseRunning(out).procs, [{ tool: "claude", pid: 200, id: "c" }]);
+});
+
+test("isHeadlessArgs: agy 플래그 변형, codex 하위 명령, 그 밖의 입력", () => {
+  for (const a of ["agy -p x", "agy --p x", "agy -print", "agy --print x", "agy -prompt=x", "agy --prompt=x", "agy --prompt x", "/bin/agy -i -p y"]) assert.equal(isHeadlessArgs("agy", a), true, a);
+  for (const a of ["agy", "agy --prompt-interactive x", "agy -i", "agy --conversation id", "agy -print-x"]) assert.equal(isHeadlessArgs("agy", a), false, a);
+  assert.equal(isHeadlessArgs("codex", "codex exec x"), true);
+  assert.equal(isHeadlessArgs("codex", "/bin/codex e x"), true);
+  for (const a of ["codex", "codex resume x", "codex --yolo exec"]) assert.equal(isHeadlessArgs("codex", a), false, a);
+  assert.equal(isHeadlessArgs("agy", undefined), false);
+  assert.equal(isHeadlessArgs("claude", "claude -p"), false);
+});
+
+test("freshProcs: 15초 경계와 runningAt 없음", () => {
+  const procs = [{ tool: "claude", pid: 1, id: "a" }];
+  assert.equal(RUNNING_STALE_MS, 15000);
+  assert.equal(freshProcs(procs, 1000, 1000 + 14999), procs);
+  assert.deepEqual(freshProcs(procs, 1000, 1000 + 15000), []);
+  assert.deepEqual(freshProcs(procs, null, 5000), []);
+  assert.deepEqual(freshProcs(procs, undefined, 5000), []);
+});
+
 test("RUNNING_SCRIPT: 임시 HOME의 Claude sessions를 읽고 섹션을 낸다(자기 pid는 살아 있음)", () => {
   const { home, write, rm } = makeHome();
   try {
@@ -287,6 +383,18 @@ test("RUNNING_SCRIPT: 임시 HOME의 Claude sessions를 읽고 섹션을 낸다(
     for (const s of ["#ps", "#claude", "#lsof"]) assert.ok(out.includes(s + "\n"), s);
     const { procs } = parseRunning(out);
     assert.deepEqual(procs.filter((p) => p.tool === "claude"), [{ tool: "claude", pid: process.pid, id: "me" }]);
+  } finally { rm(); }
+});
+
+test("RUNNING_SCRIPT: 자기 pid의 실제 lstart를 procStart로 넣으면 포함, 다르면 제외", () => {
+  const { home, write, rm } = makeHome();
+  try {
+    const lstart = execFileSync("ps", ["-o", "lstart=", "-p", String(process.pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C", TZ: "UTC" } }).trim();
+    write(".claude/sessions/1.json", JSON.stringify({ pid: process.pid, sessionId: "same", entrypoint: "cli", procStart: lstart }));
+    write(".claude/sessions/2.json", JSON.stringify({ pid: process.pid, sessionId: "reused", procStart: "Mon Jan  1 00:00:00 2001" }));
+    write(".claude/sessions/3.json", JSON.stringify({ pid: process.pid, sessionId: "headless", entrypoint: "sdk-cli" }));
+    const { procs } = parseRunning(sh(RUNNING_SCRIPT, home));
+    assert.deepEqual(procs.filter((p) => p.tool === "claude").map((p) => p.id), ["same"]);
   } finally { rm(); }
 });
 
