@@ -21,7 +21,7 @@ const SH = "/bin/sh";
 const ARG0 = "context-board";
 // 우측 패널 탭의 레이아웃 블록 id(같은 mod가 worker 블록에도 쓰이므로 mod 이름이 아니라 id로 찾는다).
 const PANEL_BLOCK = "context";
-// 패널이 보이는 동안 실행 중 매핑을 다시 읽는 주기.
+// 보드가 열려 있거나 패널이 보이는 동안 실행 중 매핑을 다시 읽는 주기. 다시 읽고 나면 notify로 다시 그리므로 진행 시간 표시도 이 주기로 갱신된다.
 const RUNNING_EVERY_MS = 15000;
 // 글씨·치수. 한곳에서 바꾼다(text_size는 px, 높이·폭은 px).
 const FS = {
@@ -347,10 +347,12 @@ export default class ContextBoard extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(FS.rowTitle).text_color(t.foreground).child(row.title))
           .when(!panel, (el) => el.child(div().max_w(160).flex_none().truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
           .child(div().flex_none().text_size(FS.meta).text_color(t.dim).child(row.elapsedMs == null ? "" : fmtAge(row.elapsedMs)))
-          .child(div().size(7).rounded_full().flex_none().bg(t.working ?? t.accent))
+          .child(div().size(7).rounded_full().flex_none().bg(t.working ?? t.accent).loop("opacity", { from: 0.35, to: 1, period: 1200 }))
           .when(row.key != null && !hasSummary, (el) => el.child(this.requestButton(t, `ctx-preq-${row.address}`, row.address))))
         .when(panel && row.spaceName !== "", (el) => el.child(div().pl(FS.indent).min_w(0).truncate().text_size(FS.meta).text_color(t.dim).child(row.spaceName)))
+        // 요약은 이전 턴이 끝났을 때 만든 것이라 지금 하는 일과 다를 수 있어 라벨로 알린다.
         .when(lines.length > 0, (el) => el.child(v_flex().pl(FS.indent).gap(1)
+          .child(div().text_size(FS.summaryLabel).text_color(t.dim).child("지난 턴 요약"))
           .children(lines.map(([label, text]) => this.summaryLine(t, label, text)))));
     });
   }
